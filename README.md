@@ -11,6 +11,20 @@ Discover, configure and update your printer's MCU firmware from Mainsail.
 
 [Hardware catalog](docs/hardware.md) | [Request or contribute hardware](CONTRIBUTING.md)
 
+## Quick start
+
+Run on the printer host over SSH, as your normal user, while the printer is idle:
+
+```bash
+cd ~ && git clone https://github.com/locki-cz/mcu-update-manager.git && bash ./mcu-update-manager/install.sh
+```
+
+Requires Mainsail **2.19.0** and the standard Klipper/Moonraker directory layout.
+The installer checks Aldis and any used Cartographer dependencies, creates backups
+and registers the backend for Moonraker updates. It does not flash firmware.
+After installation, refresh Mainsail with **Ctrl+F5** and open **Machine > MCU Update Manager**.
+For existing installations, custom paths and removal, see the [installation guide](docs/installation.md).
+
 Experimental Mainsail panel and Moonraker component for discovering and updating Klipper/Kalico MCUs connected over CAN or USB. The panel can match a device to a hardware profile, build firmware, flash supported devices, show operation progress and logs, and select older firmware versions. Cartographer and STM32 DFU have guided flows. **A profile appearing in the catalog does not mean that automatic flashing is supported for that board.**
 
 ![MCU Update Manager panel](docs/mcu-update-manager.png)
