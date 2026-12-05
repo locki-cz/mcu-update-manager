@@ -25,6 +25,44 @@ and registers the backend for Moonraker updates. It does not flash firmware.
 After installation, refresh Mainsail with **Ctrl+F5** and open **Machine > MCU Update Manager**.
 For existing installations, custom paths and removal, see the [installation guide](docs/installation.md).
 
+## Updates through Moonraker
+
+A fresh installation registers **mcu_update_manager** in Mainsail's software
+Update Manager automatically. This is separate from the MCU firmware panel.
+Existing local test/archive installations are not automatically registered.
+
+For an existing **clean Git checkout on main**, add the following to
+moonraker.conf only if no equivalent section is already present:
+
+```ini
+[update_manager mcu_update_manager]
+type: git_repo
+channel: dev
+path: ~/mcu-update-manager
+origin: https://github.com/locki-cz/mcu-update-manager.git
+primary_branch: main
+managed_services: moonraker
+```
+
+Check the installation first:
+
+```bash
+git -C ~/mcu-update-manager status -sb
+git -C ~/mcu-update-manager remote -v
+```
+
+If Git reports "not a git repository", do not add this entry yet. Migrate the
+local test installation while preserving configuration, custom profiles and
+device mappings. Do not clone over it or discard local changes. Check for
+duplicate entries in included configuration files as well.
+
+After adding the section, restart Moonraker **while the printer and firmware
+operations are idle**, then refresh Mainsail's Update Manager.
+Updates track main commits on the dev channel and restart Moonraker.
+They update the **backend and hardware catalog**, not the compiled Mainsail UI.
+The [configuration example](moonraker-update.conf) and
+[installation guide](docs/installation.md#moonraker-updates) describe the same setup.
+
 Experimental Mainsail panel and Moonraker component for discovering and updating Klipper/Kalico MCUs connected over CAN or USB. The panel can match a device to a hardware profile, build firmware, flash supported devices, show operation progress and logs, and select older firmware versions. Cartographer and STM32 DFU have guided flows. **A profile appearing in the catalog does not mean that automatic flashing is supported for that board.**
 
 ![MCU Update Manager panel](docs/mcu-update-manager.png)
