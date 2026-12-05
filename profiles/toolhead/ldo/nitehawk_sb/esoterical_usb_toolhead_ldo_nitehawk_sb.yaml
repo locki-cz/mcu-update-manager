@@ -1,0 +1,23 @@
+id: esoterical_usb_toolhead_ldo_nitehawk_sb
+name: LDO Nitehawk SB USB
+vendor: LDO
+family: toolhead
+source:
+  - https://usb.esoterical.online/hardware_config/LDO%20Nitehawk%20SB.html
+match:
+  mcu_name_hints:
+    - ldo
+    - nitehawk
+    - sb
+  transports:
+    - usb
+build:
+  requires_esoterical_image_extraction: true
+initial_flash:
+  boot_vid_pid: "2e8a:0003"
+  physical_steps:
+    - Connect the toolhead through its breakout board to the host via USB.
+    - Hold BOOT, press and release RESET, then release BOOT.
+    - Scan for the BOOTSEL device in MCU Update Manager.
+flash:
+  method: pending_verified_profile

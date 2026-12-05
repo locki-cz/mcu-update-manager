@@ -1,0 +1,29 @@
+id: esoterical_usb_toolhead_fysetc_sb_combo_v2
+name: Fysetc SB Combo V2 USB
+vendor: FYSETC
+family: toolhead
+source:
+  - https://usb.esoterical.online/hardware_config/Fysetc%20SB%20Combo%20V2.html
+match:
+  mcu_name_hints:
+    - sb
+    - combo
+    - v2
+  transports:
+    - usb
+build:
+  firmware: klipper
+  architecture: stm32
+  processor: STM32F072
+  clock_reference: 12MHz crystal
+  communication: usb
+  usb_pins: PA11/PA12
+  requires_manual_menuconfig: true
+initial_flash:
+  dfu_vid_pid: "0483:df11"
+  physical_steps:
+    - Connect the board to the host via USB.
+    - Hold BOOT, press and release RESET, then release BOOT.
+    - Scan for the DFU device in MCU Update Manager.
+flash:
+  method: pending_verified_profile

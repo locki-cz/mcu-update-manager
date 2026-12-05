@@ -1,0 +1,25 @@
+id: esoterical_can_toolhead_afc_pro
+name: AFC-Pro
+vendor: Esoterical
+family: toolhead
+source:
+  - https://canbus.esoterical.online/toolhead_flashing/common_hardware/AFC-Pro/README.html
+match:
+  mcu_name_hints:
+    - afc
+    - pro
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+initial_flash:
+  dfu_vid_pid: "0483:df11"
+  physical_steps:
+    - Connect the board to the host via USB.
+    - Hold BOOT, press and release RESET, then release BOOT.
+    - Scan for the DFU device in MCU Update Manager.
+flash:
+  method: pending_verified_profile
+  # BigTreeTech EBB36 Gen2 is provided by exact profile: btt_ebb36_gen2_can
+  # BigTreeTech EBB36 V1.2 is provided by exact profile: btt_ebb36_v12_can
+  # BigTreeTech EBB42 Gen2 is provided by exact profile: btt_ebb42_gen2_can

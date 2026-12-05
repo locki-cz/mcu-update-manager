@@ -1,0 +1,22 @@
+id: esoterical_can_toolhead_dragondinghy
+name: DragonDinghy
+vendor: Esoterical
+family: toolhead
+source:
+  - https://canbus.esoterical.online/toolhead_flashing/common_hardware/DragonDinghy/README.html
+match:
+  mcu_name_hints:
+    - dragondinghy
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+initial_flash:
+  dfu_vid_pid: "0483:df11"
+  physical_steps:
+    - Verify the board power source and USB power jumper using the board documentation.
+    - Hold BOOT, press and release RESET, then release BOOT.
+    - Scan for the DFU device in MCU Update Manager.
+flash:
+  method: pending_verified_profile
+  # Fysetc H36 is provided by exact profile: fysetc_h36_combo

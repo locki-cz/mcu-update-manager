@@ -1,0 +1,21 @@
+id: esoterical_can_mainboard_fysetc_spider_pro
+name: Fysetc Spider Pro
+vendor: FYSETC
+family: mainboard
+source:
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/Fysetc%20Spider%20Pro/README.html
+match:
+  mcu_name_hints:
+    - spider
+    - pro
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile
+  # Fysetc Spider V1.0 is provided by exact profile: fysetc_spider
+  # Fysetc Spider v2.2 is provided by exact profile: fysetc_spider
+  # Fysetc Spider v2.3 is provided by exact profile: fysetc_spider
+  # Fysetc Spider v3.0 is provided by exact profile: fysetc_spider
+  # Fysetc Spider v3.0 H7 is provided by exact profile: fysetc_spider_v3_h7

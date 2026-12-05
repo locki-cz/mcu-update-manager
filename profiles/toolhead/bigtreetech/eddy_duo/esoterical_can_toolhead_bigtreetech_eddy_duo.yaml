@@ -1,0 +1,32 @@
+id: esoterical_can_toolhead_bigtreetech_eddy_duo
+name: BigTreeTech Eddy Duo
+vendor: BigTreeTech
+family: toolhead
+source:
+  - https://canbus.esoterical.online/toolhead_flashing/common_hardware/BigTreeTech%20Eddy%20Duo/README.html
+match:
+  mcu_name_hints:
+    - eddy
+    - duo
+  transports:
+    - can
+build:
+  firmware: klipper
+  architecture: rp2040
+  processor: RP2040
+  communication: canbus
+  can_rx_gpio: gpio4
+  can_tx_gpio: gpio5
+  requires_manual_menuconfig: true
+initial_flash:
+  boot_vid_pid: "2e8a:0003"
+  physical_steps:
+    - Power off before disconnecting CAN and set the USB/CAN switch to USB.
+    - Hold BOOT while connecting USB to the host, then release BOOT.
+    - Scan for the BOOTSEL device in MCU Update Manager.
+  after_katapult_steps:
+    - Power off before disconnecting USB or connecting CAN.
+    - Return the USB/CAN switch to CAN and reconnect the CAN cable.
+    - Power on and scan for the CAN bootloader.
+flash:
+  method: pending_verified_profile

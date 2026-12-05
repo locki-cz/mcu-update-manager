@@ -1,0 +1,18 @@
+id: btt_ebb_sb2209_can_rp2040
+name: BigTreeTech EBB SB2209 CAN RP2040
+vendor: BigTreeTech
+family: toolhead
+source:
+  - https://global.bttwiki.com/EBB%202209%20CAN%20RP2040.html
+match:
+  chips:
+    - rp2040
+  mcu_name_hints:
+    - sb2209
+    - ebb
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

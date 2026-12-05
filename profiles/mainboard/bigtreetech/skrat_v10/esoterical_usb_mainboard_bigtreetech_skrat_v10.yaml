@@ -1,0 +1,16 @@
+id: esoterical_usb_mainboard_bigtreetech_skrat_v10
+name: BigTreeTech SKRat v1.0 USB
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://usb.esoterical.online/hardware_config/BigTreeTech%20SKRat%20v1.0.html
+match:
+  mcu_name_hints:
+    - skrat
+    - v1
+  transports:
+    - usb
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

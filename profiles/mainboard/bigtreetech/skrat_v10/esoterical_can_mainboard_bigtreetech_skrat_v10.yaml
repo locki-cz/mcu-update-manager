@@ -1,0 +1,18 @@
+id: esoterical_can_mainboard_bigtreetech_skrat_v10
+name: BigTreeTech SKRat v1.0
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/BigTreeTech%20SKRat%20v1.0/README.html
+match:
+  mcu_name_hints:
+    - skrat
+    - v1
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile
+  # Fysetc Hexa Distro Fusion is provided by exact profile: fysetc_hexa_distro_fusion
+  # Fysetc Spider King is provided by exact profile: fysetc_spider_king

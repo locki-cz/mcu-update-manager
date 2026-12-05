@@ -1,0 +1,13 @@
+id: btt_kraken
+name: BigTreeTech KRAKEN V1.0/V1.1
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://global.bttwiki.com/Kraken.html
+match:
+  mcu_name_hints:
+    - kraken
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

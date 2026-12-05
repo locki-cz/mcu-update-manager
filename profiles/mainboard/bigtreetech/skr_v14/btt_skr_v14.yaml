@@ -1,0 +1,13 @@
+id: btt_skr_v14
+name: BigTreeTech SKR V1.4
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://global.bttwiki.com/SKR%20V1.4.html
+match:
+  mcu_name_hints:
+    - skr
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

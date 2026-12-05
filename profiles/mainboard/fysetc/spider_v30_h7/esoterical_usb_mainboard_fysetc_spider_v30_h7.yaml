@@ -1,0 +1,17 @@
+id: esoterical_usb_mainboard_fysetc_spider_v30_h7
+name: Fysetc Spider v3.0 H7 USB
+vendor: FYSETC
+family: mainboard
+source:
+  - https://usb.esoterical.online/hardware_config/Fysetc%20Spider%20v3.0%20H7.html
+match:
+  mcu_name_hints:
+    - spider
+    - v3
+    - h7
+  transports:
+    - usb
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

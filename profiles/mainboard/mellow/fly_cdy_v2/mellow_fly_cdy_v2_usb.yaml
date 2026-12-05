@@ -1,0 +1,25 @@
+id: mellow_fly_cdy_v2_usb
+name: Mellow Fly-CDY V2 USB
+vendor: Mellow
+family: mainboard
+source:
+  - https://mellow-3d.github.io/fly_cdy_v2_klipper_usb.html
+match:
+  chips:
+    - stm32f407xx
+  mcu_name_hints:
+    - cdy
+    - v2
+  transports:
+    - usb
+build:
+  firmware: klipper
+  architecture: stm32
+  processor: STM32F407
+  clock_reference: 8MHz crystal
+  bootloader_offset: 32KiB
+  communication: usb
+  usb_pins: PA11/PA12
+  requires_manual_menuconfig: true
+flash:
+  method: pending_verified_profile

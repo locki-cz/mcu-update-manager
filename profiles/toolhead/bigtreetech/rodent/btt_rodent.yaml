@@ -1,0 +1,13 @@
+id: btt_rodent
+name: BigTreeTech Rodent
+vendor: BigTreeTech
+family: adapter
+source:
+  - https://global.bttwiki.com/Rodent.html
+match:
+  mcu_name_hints:
+    - rodent
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

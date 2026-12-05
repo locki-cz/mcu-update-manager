@@ -1,0 +1,21 @@
+id: esoterical_usb_mainboard_bigtreetech_octopus_x7_troodon
+name: BigTreeTech Octopus X7 (Troodon) USB
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://usb.esoterical.online/hardware_config/BigTreeTech%20Octopus%20X7%20%28Troodon%29.html
+match:
+  mcu_name_hints:
+    - octopus
+    - x7
+    - troodon
+  transports:
+    - usb
+build:
+  requires_esoterical_image_extraction: true
+initial_flash:
+  physical_steps:
+    - Hold BOOT, press and release RESET, then release BOOT.
+    - Scan for the bootloader device in MCU Update Manager.
+flash:
+  method: pending_verified_profile

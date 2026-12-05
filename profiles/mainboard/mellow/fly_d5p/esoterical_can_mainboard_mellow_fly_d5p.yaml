@@ -1,0 +1,19 @@
+id: esoterical_can_mainboard_mellow_fly_d5p
+name: Mellow FLY-D5P
+vendor: Mellow
+family: mainboard
+source:
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/Mellow%20Fly-D5P/README.html
+match:
+  mcu_name_hints:
+    - d5p
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+initial_flash:
+  physical_steps:
+    - Hold BOOT, press and release RESET, then release BOOT after a few seconds.
+    - Scan for the bootloader device in MCU Update Manager.
+flash:
+  method: pending_verified_profile

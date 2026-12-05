@@ -1,0 +1,13 @@
+id: btt_skrat
+name: BigTreeTech SKRat
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://global.bttwiki.com/SKRat.html
+match:
+  mcu_name_hints:
+    - skrat
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

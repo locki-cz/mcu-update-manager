@@ -1,0 +1,20 @@
+id: esoterical_usb_mainboard_mellow_fly_super8
+name: Mellow Fly-Super8 USB
+vendor: Mellow
+family: mainboard
+source:
+  - https://usb.esoterical.online/hardware_config/Mellow%20Fly-Super8.html
+match:
+  mcu_name_hints:
+    - super8
+  transports:
+    - usb
+build:
+  requires_esoterical_image_extraction: true
+initial_flash:
+  dfu_vid_pid: "0483:df11"
+  physical_steps:
+    - Power off the printer and install the BOOT jumper.
+    - Power the board and press RESET; scan for the DFU device in MCU Update Manager.
+flash:
+  method: pending_verified_profile

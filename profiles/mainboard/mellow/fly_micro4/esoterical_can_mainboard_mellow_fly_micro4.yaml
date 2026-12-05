@@ -1,0 +1,27 @@
+id: esoterical_can_mainboard_mellow_fly_micro4
+name: Mellow FLY-Micro4
+vendor: Mellow
+family: mainboard
+source:
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/Mellow%20FLY-Micro4/README.html
+match:
+  mcu_name_hints:
+    - micro4
+  transports:
+    - can
+build:
+  firmware: klipper
+  architecture: rp2040
+  processor: RP2040
+  communication: usb_to_canbus_bridge
+  can_rx_gpio: gpio4
+  can_tx_gpio: gpio5
+  requires_manual_menuconfig: true
+initial_flash:
+  boot_vid_pid: "2e8a:0003"
+  physical_steps:
+    - Turn off and disconnect 24V and USB power from the board.
+    - Hold BOOT while connecting USB to the host; release BOOT after a few seconds.
+    - Scan for the BOOTSEL device in MCU Update Manager.
+flash:
+  method: pending_verified_profile

@@ -1,0 +1,29 @@
+id: esoterical_can_toolhead_bigtreetech_ebb42_v1_2
+name: BigTreeTech EBB42 V1.2
+vendor: BigTreeTech
+family: toolhead
+source:
+  - https://canbus.esoterical.online/toolhead_flashing/common_hardware/BigTreeTech%20EBB42%20V1.2/README.html
+match:
+  mcu_name_hints:
+    - ebb42
+    - v1
+  transports:
+    - can
+build:
+  firmware: klipper
+  architecture: stm32
+  processor: STM32G0B1
+  clock_reference: 8MHz crystal
+  communication: canbus
+  can_rx_pin: PB0
+  can_tx_pin: PB1
+  requires_manual_menuconfig: true
+initial_flash:
+  dfu_vid_pid: "0483:df11"
+  physical_steps:
+    - Power off the printer and verify USB power and jumper settings using the board documentation.
+    - Connect USB to the host. Hold BOOT, press and release RESET, then release BOOT.
+    - Scan for the DFU device in MCU Update Manager.
+flash:
+  method: pending_verified_profile

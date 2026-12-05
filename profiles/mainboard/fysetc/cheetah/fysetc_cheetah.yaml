@@ -1,0 +1,13 @@
+id: fysetc_cheetah
+name: FYSETC Cheetah
+vendor: FYSETC
+family: mainboard
+source:
+  - https://wiki.fysetc.com/docs/Controllers/CHEETAH
+match:
+  mcu_name_hints:
+    - cheetah
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

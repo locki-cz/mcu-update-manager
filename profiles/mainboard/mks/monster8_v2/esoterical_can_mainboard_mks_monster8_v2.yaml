@@ -1,0 +1,22 @@
+id: esoterical_can_mainboard_mks_monster8_v2
+name: MKS Monster8 v2
+vendor: MKS
+family: mainboard
+source:
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/MKS%20Monster8%20v2/README.html
+match:
+  mcu_name_hints:
+    - mks
+    - monster8
+    - v2
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+initial_flash:
+  physical_steps:
+    - Disconnect heaters before flashing; some outputs may become active.
+    - Hold BOOT, press and release RESET, then release BOOT.
+    - Scan for the bootloader device in MCU Update Manager.
+flash:
+  method: pending_verified_profile

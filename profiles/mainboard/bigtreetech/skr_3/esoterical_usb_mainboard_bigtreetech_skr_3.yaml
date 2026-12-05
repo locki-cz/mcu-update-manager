@@ -1,0 +1,15 @@
+id: esoterical_usb_mainboard_bigtreetech_skr_3
+name: BigTreeTech SKR-3 USB
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://usb.esoterical.online/hardware_config/BigTreeTech%20SKR-3.html
+match:
+  mcu_name_hints:
+    - skr
+  transports:
+    - usb
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

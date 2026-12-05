@@ -1,0 +1,16 @@
+id: esoterical_can_toolhead_mellow_fly_sht36_and_sht42
+name: Mellow Fly SHT36 and SHT42
+vendor: Mellow
+family: toolhead
+source:
+  - https://canbus.esoterical.online/toolhead_flashing/common_hardware/Mellow%20Fly%20SHT36%20and%20SHT42/README.html
+match:
+  mcu_name_hints:
+    - sht36
+    - sht42
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

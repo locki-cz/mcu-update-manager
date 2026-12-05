@@ -1,0 +1,15 @@
+id: esoterical_usb_toolhead_fysetc_h36
+name: Fysetc H36 USB
+vendor: FYSETC
+family: toolhead
+source:
+  - https://usb.esoterical.online/hardware_config/Fysetc%20H36.html
+match:
+  mcu_name_hints:
+    - h36
+  transports:
+    - usb
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

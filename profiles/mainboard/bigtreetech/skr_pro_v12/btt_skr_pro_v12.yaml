@@ -1,0 +1,14 @@
+id: btt_skr_pro_v12
+name: BigTreeTech SKR PRO V1.2
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://global.bttwiki.com/SKR%20PRO%20V1.2.html
+match:
+  mcu_name_hints:
+    - skr
+    - pro
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

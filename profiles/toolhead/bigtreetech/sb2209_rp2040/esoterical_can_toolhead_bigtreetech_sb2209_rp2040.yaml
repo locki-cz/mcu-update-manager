@@ -1,0 +1,22 @@
+id: esoterical_can_toolhead_bigtreetech_sb2209_rp2040
+name: BigTreeTech SB2209 (RP2040)
+vendor: BigTreeTech
+family: toolhead
+source:
+  - https://canbus.esoterical.online/toolhead_flashing/common_hardware/BigTreeTech%20SB2209%20%28RP2040%29/README.html
+match:
+  mcu_name_hints:
+    - sb2209
+    - rp2040
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+initial_flash:
+  boot_vid_pid: "2e8a:0003"
+  physical_steps:
+    - Power off the printer and disconnect USB and CAN. Configure the 5V USB power jumper as shown in the board guide.
+    - Connect USB to the host. Hold BOOT, press and release RST, then release BOOT.
+    - Scan for the BOOTSEL device in MCU Update Manager.
+flash:
+  method: pending_verified_profile

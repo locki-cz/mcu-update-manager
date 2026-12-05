@@ -1,0 +1,16 @@
+id: btt_ebb42_can_catalog
+name: BigTreeTech EBB 42 CAN
+vendor: BigTreeTech
+family: toolhead
+source:
+  - https://global.bttwiki.com/EBB%2042%20CAN.html
+match:
+  mcu_name_hints:
+    - ebb
+    - 42
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

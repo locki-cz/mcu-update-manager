@@ -1,0 +1,14 @@
+id: fysetc_big_dipper
+name: FYSETC Big Dipper
+vendor: FYSETC
+family: mainboard
+source:
+  - https://wiki.fysetc.com/docs/Controllers/BIG-DIPPER
+match:
+  mcu_name_hints:
+    - big_dipper
+    - big-dipper
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

@@ -1,0 +1,59 @@
+id: mellow_fly_sht36_can
+name: Mellow Fly-SHT36 CAN
+vendor: Mellow
+family: toolhead
+source:
+  - https://canbus.esoterical.online/toolhead_flashing/common_hardware/Mellow%20Fly%20SHT36%20and%20SHT42/README.html
+  - https://canbus.esoterical.online/toolhead_flashing/common_hardware/Mellow%20Fly%20SHT36%20and%20SHT42/README.html
+  - https://mellow-3d.github.io/fly-sht36_canboot_can.html
+  - https://mellow-3d.github.io/fly-sht36_klipper_can.html
+  - https://mellow-3d.github.io/fly-sht36_klipper_can_updating.html
+match:
+  chips:
+    - stm32f072xx
+  mcu_name_hints:
+    - sht36
+    - toolhead
+  transports:
+    - can
+build:
+  firmware: klipper
+  architecture: stm32
+  processor: STM32F072
+  clock_reference: 8MHz crystal
+  bootloader_offset: 8KiB
+  communication: canbus
+  can_rx_pin: PB8
+  can_tx_pin: PB9
+  can_bitrate: "{{ can_bitrate }}"
+  documented_bitrate: "1000000"
+bootloader:
+  firmware: katapult
+  type: katapult
+  architecture: stm32
+  processor: STM32F072
+  clock_reference: 8MHz crystal
+  application_start_offset: 8KiB
+  communication: canbus
+  can_rx_pin: PB8
+  can_tx_pin: PB9
+  can_bitrate: "{{ can_bitrate }}"
+  support_double_click_reset: true
+  status_led: true
+  status_led_pin: "!PC13"
+initial_flash:
+  method: dfu_util
+  bootloader: katapult
+  dfu_vid_pid: "0483:df11"
+  physical_steps:
+    - Power off the printer and install the boot jumper as shown in the linked board guide.
+    - Connect the board to the host via USB and scan for the bootloader device.
+  command: "make flash FLASH_DEVICE=0483:df11"
+update:
+  method: can_katapult
+  stop_klipper: true
+  enter_bootloader: "python3 ~/katapult/scripts/flashtool.py -i {{ can_interface }} -r -u {{ canbus_uuid }}"
+  flash: "python3 ~/katapult/scripts/flash_can.py -i {{ can_interface }} -f {{ artifact }} -u {{ canbus_uuid }}"
+  start_klipper: true
+flash:
+  method: can_katapult

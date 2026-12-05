@@ -1,0 +1,15 @@
+id: esoterical_can_mainboard_bigtreetech_kraken
+name: BigTreeTech Kraken
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/BigTreeTech%20Kraken/README.html
+match:
+  mcu_name_hints:
+    - kraken
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

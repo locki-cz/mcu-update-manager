@@ -1,0 +1,16 @@
+id: esoterical_usb_mainboard_bigtreetech_skr_pico
+name: BigTreeTech SKR Pico USB
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://usb.esoterical.online/hardware_config/BigTreeTech%20SKR%20Pico.html
+match:
+  mcu_name_hints:
+    - skr
+    - pico
+  transports:
+    - usb
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

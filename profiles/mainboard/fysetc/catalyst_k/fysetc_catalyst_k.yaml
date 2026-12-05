@@ -1,0 +1,14 @@
+id: fysetc_catalyst_k
+name: FYSETC CATALYST.K
+vendor: FYSETC
+family: mainboard
+source:
+  - https://wiki.fysetc.com/docs/Controllers
+  - https://wiki.fysetc.com/docs/Controllers/CATALYST.K
+match:
+  mcu_name_hints:
+    - catalyst
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

@@ -1,0 +1,17 @@
+id: esoterical_can_mainboard_bigtreetech_octopus_pro_v1_1
+name: BigTreeTech Octopus Pro v1.1
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/BigTreeTech%20Octopus%20Pro%20v1.1/README.html
+match:
+  mcu_name_hints:
+    - octopus
+    - pro
+    - v1
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

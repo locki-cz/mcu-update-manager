@@ -1,0 +1,15 @@
+id: btt_mmb_can_v10
+name: BigTreeTech MMB CAN V1.0
+vendor: BigTreeTech
+family: toolhead
+source:
+  - https://global.bttwiki.com/MMB%20CAN%20V1.0.html
+match:
+  mcu_name_hints:
+    - mmb
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

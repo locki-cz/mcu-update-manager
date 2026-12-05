@@ -1,0 +1,15 @@
+id: btt_skr_3_ez
+name: BigTreeTech SKR 3 EZ
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://global.bttwiki.com/SKR%203%20EZ.html
+match:
+  mcu_name_hints:
+    - skr
+    - 3
+    - ez
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

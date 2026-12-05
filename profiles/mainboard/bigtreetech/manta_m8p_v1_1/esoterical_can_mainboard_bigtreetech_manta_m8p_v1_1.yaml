@@ -1,0 +1,17 @@
+id: esoterical_can_mainboard_bigtreetech_manta_m8p_v1_1
+name: BigTreeTech Manta M8P V1.1
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/BigTreeTech%20Manta%20M8P%20V1.1/README.html
+match:
+  mcu_name_hints:
+    - manta
+    - m8p
+    - v1
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

@@ -1,0 +1,17 @@
+id: btt_ebb2240_2209_can
+name: BigTreeTech EBB 2240/2209 CAN
+vendor: BigTreeTech
+family: toolhead
+source:
+  - https://global.bttwiki.com/EBB%202240%202209%20CAN.html
+match:
+  mcu_name_hints:
+    - ebb
+    - 2240
+    - 2209
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

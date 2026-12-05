@@ -1,0 +1,17 @@
+id: esoterical_can_mainboard_bigtreetech_manta_m5p_v10
+name: BigTreeTech Manta M5P V1.0
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/BigTreeTech%20Manta%20M5P%20V1.0/README.html
+match:
+  mcu_name_hints:
+    - manta
+    - m5p
+    - v1
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

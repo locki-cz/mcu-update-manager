@@ -1,0 +1,42 @@
+id: esoterical_usb_toolhead_ldo_nitehawk36
+name: LDO Nitehawk36 USB
+vendor: LDO
+family: toolhead
+source:
+  - https://docs.ldomotors.com/en/Toolboard/nitehawk-36
+  - https://usb.esoterical.online/hardware_config/LDO%20Nitehawk36.html
+match:
+  chips:
+    - rp2040
+  mcu_name_hints:
+    - ldo
+    - nitehawk36
+  transports:
+    - usb
+build:
+  firmware: klipper
+  architecture: rp2040
+  processor: RP2040
+  bootloader_offset: 16KiB
+  communication: usb
+  requires_manual_menuconfig: true
+bootloader:
+  firmware: katapult
+  type: katapult
+  architecture: rp2040
+  processor: RP2040
+  communication: usb
+  support_double_click_reset: true
+  status_led_pin: "!gpio8"
+  requires_manual_menuconfig: true
+initial_flash:
+  boot_vid_pid: "2e8a:0003"
+  physical_steps:
+    - Connect the toolhead through its breakout board to the host via USB.
+    - Hold BOOT, press and release RESET, then release BOOT.
+    - Scan for the BOOTSEL device in MCU Update Manager.
+flash:
+  method: pending_verified_profile
+notes:
+  flash_chip: w25q080
+  limitation: Verify generated Klipper and Katapult configuration against the manufacturer before enabling automatic flashing.

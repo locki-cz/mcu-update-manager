@@ -1,0 +1,16 @@
+id: fysetc_hexa_distro_fusion
+name: FYSETC Hexa Distro Fusion
+vendor: FYSETC
+family: mainboard
+source:
+  - https://wiki.fysetc.com/docs/modules/Hexa%20Distro%20Fusion
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/Fysetc%20Hexa%20Distro%20Fusion/README.html
+match:
+  mcu_name_hints:
+    - hexa
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

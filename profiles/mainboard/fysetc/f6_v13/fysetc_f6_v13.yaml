@@ -1,0 +1,13 @@
+id: fysetc_f6_v13
+name: FYSETC F6 V1.3
+vendor: FYSETC
+family: mainboard
+source:
+  - https://wiki.fysetc.com/docs/Controllers/F6_V1.3
+match:
+  mcu_name_hints:
+    - f6
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

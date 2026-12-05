@@ -1,0 +1,29 @@
+id: esoterical_can_toolhead_mks_thr36_v10
+name: MKS THR36 V1.0
+vendor: MKS
+family: toolhead
+source:
+  - https://canbus.esoterical.online/toolhead_flashing/common_hardware/MKS%20THR36%20V1.0/README.html
+match:
+  mcu_name_hints:
+    - mks
+    - thr36
+    - v1
+  transports:
+    - can
+build:
+  firmware: klipper
+  architecture: rp2040
+  processor: RP2040
+  communication: canbus
+  can_rx_gpio: gpio8
+  can_tx_gpio: gpio9
+  requires_manual_menuconfig: true
+initial_flash:
+  boot_vid_pid: "2e8a:0003"
+  physical_steps:
+    - Power off the printer and disconnect USB and CAN. Configure the 5V USB power jumper as shown in the board guide.
+    - Connect USB to the host. Hold BOOT, press and release RESET, then release BOOT.
+    - Scan for the BOOTSEL device in MCU Update Manager.
+flash:
+  method: pending_verified_profile

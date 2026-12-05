@@ -1,0 +1,16 @@
+id: btt_vivid
+name: BigTreeTech ViViD
+vendor: BigTreeTech
+family: toolhead
+source:
+  - https://global.bttwiki.com/BIGTREETECH_ViViD.html
+match:
+  mcu_name_hints:
+    - vivid
+  transports:
+    - can
+    - usb
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

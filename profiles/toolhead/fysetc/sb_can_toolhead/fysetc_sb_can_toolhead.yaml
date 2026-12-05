@@ -1,0 +1,17 @@
+id: fysetc_sb_can_toolhead
+name: FYSETC SB CAN ToolHead
+vendor: FYSETC
+family: toolhead
+source:
+  - https://wiki.fysetc.com/docs/modules/SB%20CAN%20ToolHead
+  - https://canbus.esoterical.online/toolhead_flashing/common_hardware/Fysetc%20SB-CAN-TH/README.html
+match:
+  mcu_name_hints:
+    - sb
+    - toolhead
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

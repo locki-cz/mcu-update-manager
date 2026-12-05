@@ -1,0 +1,16 @@
+id: esoterical_can_toolhead_mellow_fly_sb2040v1_v2
+name: Mellow Fly SB2040v1/v2
+vendor: Mellow
+family: toolhead
+source:
+  - https://canbus.esoterical.online/toolhead_flashing/common_hardware/Mellow%20Fly%20SB2040v1%2Fv2/README.html
+match:
+  mcu_name_hints:
+    - sb2040v1
+    - v2
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

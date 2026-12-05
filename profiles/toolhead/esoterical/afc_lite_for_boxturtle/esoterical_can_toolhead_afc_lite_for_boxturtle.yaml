@@ -1,0 +1,23 @@
+id: esoterical_can_toolhead_afc_lite_for_boxturtle
+name: AFC-Lite for Boxturtle
+vendor: Esoterical
+family: toolhead
+source:
+  - https://canbus.esoterical.online/toolhead_flashing/common_hardware/AFC-Lite%20for%20Boxturtle/README.html
+match:
+  mcu_name_hints:
+    - afc
+    - lite
+    - boxturtle
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+initial_flash:
+  dfu_vid_pid: "0483:df11"
+  physical_steps:
+    - Connect the board to the host via USB.
+    - Hold BOOT, press and release RESET, then release BOOT.
+    - Scan for the DFU device in MCU Update Manager.
+flash:
+  method: pending_verified_profile

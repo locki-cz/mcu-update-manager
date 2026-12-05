@@ -1,0 +1,16 @@
+id: esoterical_usb_mainboard_fysetc_spider_v10
+name: Fysetc Spider V1.0 USB
+vendor: FYSETC
+family: mainboard
+source:
+  - https://usb.esoterical.online/hardware_config/Fysetc%20Spider%20V1.0.html
+match:
+  mcu_name_hints:
+    - spider
+    - v1
+  transports:
+    - usb
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

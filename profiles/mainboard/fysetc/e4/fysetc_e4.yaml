@@ -1,0 +1,13 @@
+id: fysetc_e4
+name: FYSETC E4
+vendor: FYSETC
+family: mainboard
+source:
+  - https://wiki.fysetc.com/docs/Controllers/E4
+match:
+  mcu_name_hints:
+    - e4
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

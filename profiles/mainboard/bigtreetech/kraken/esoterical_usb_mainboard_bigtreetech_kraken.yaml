@@ -1,0 +1,15 @@
+id: esoterical_usb_mainboard_bigtreetech_kraken
+name: BigTreeTech Kraken USB
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://usb.esoterical.online/hardware_config/BigTreeTech%20Kraken.html
+match:
+  mcu_name_hints:
+    - kraken
+  transports:
+    - usb
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

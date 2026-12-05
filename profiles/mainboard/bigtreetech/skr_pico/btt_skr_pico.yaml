@@ -1,0 +1,15 @@
+id: btt_skr_pico
+name: BigTreeTech SKR Pico
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://global.bttwiki.com/SKR%20Pico.html
+match:
+  chips:
+    - rp2040
+  mcu_name_hints:
+    - pico
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

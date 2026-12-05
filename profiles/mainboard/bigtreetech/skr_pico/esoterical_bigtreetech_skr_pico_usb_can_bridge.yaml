@@ -1,0 +1,52 @@
+id: esoterical_bigtreetech_skr_pico_usb_can_bridge
+name: BigTreeTech SKR Pico USB-CAN bridge
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware.html
+source_images:
+  - esoterical-images/025.png
+  - esoterical-images/026.png
+match:
+  chips:
+    - rp2040
+  mcu_name_hints:
+    - skr
+    - pico
+  transports:
+    - usb
+    - can
+build:
+  firmware: klipper
+  architecture: rp2040
+  processor: RP2040
+  bootloader_offset: 16KiB
+  communication: usb_to_canbus_bridge
+  can_rx_gpio: gpio1
+  can_tx_gpio: gpio0
+  can_bitrate: "{{ can_bitrate }}"
+bootloader:
+  firmware: katapult
+  type: katapult
+  architecture: rp2040
+  processor: RP2040
+  flash_chip: W25Q080 with CLKDIV 2
+  communication: usb
+  support_double_click_reset: true
+  status_led: false
+initial_flash:
+  method: rp2040_bootsel_make_flash
+  bootloader: katapult
+  boot_vid_pid: "2e8a:0003"
+  physical_steps:
+    - Hold BOOTSEL.
+    - Connect USB while holding BOOTSEL.
+    - Release BOOTSEL after the RP2040 boot device appears.
+update:
+  method: usb_katapult_or_make_flash
+  stop_klipper: true
+  enter_bootloader: "make flash FLASH_DEVICE={{ serial }}"
+  flash: "make flash FLASH_DEVICE={{ serial }}"
+  start_klipper: true
+flash:
+  method: usb_katapult_or_make_flash

@@ -1,0 +1,17 @@
+id: esoterical_usb_mainboard_bigtreetech_octopus_max_ez
+name: BigTreeTech Octopus Max EZ USB
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://usb.esoterical.online/hardware_config/BigTreeTech%20Octopus%20Max%20EZ.html
+match:
+  mcu_name_hints:
+    - octopus
+    - max
+    - ez
+  transports:
+    - usb
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

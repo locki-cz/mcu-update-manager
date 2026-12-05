@@ -1,0 +1,27 @@
+id: btt_ebb_sb2209_usb_v10
+name: BigTreeTech EBB SB2209 USB V1.0
+vendor: BigTreeTech
+family: toolhead
+source:
+  - https://usb.esoterical.online/hardware_config/RP2040/BTT_SB2209_USB.html
+  - https://global.bttwiki.com/EBB%20SB2209%20USB.html
+match:
+  mcu_name_hints:
+    - sb2209
+    - ebb
+  transports:
+    - usb
+build:
+  firmware: klipper
+  architecture: rp2040
+  processor: RP2040
+  communication: usb
+  requires_manual_menuconfig: true
+initial_flash:
+  boot_vid_pid: "2e8a:0003"
+  physical_steps:
+    - Connect the toolhead through its breakout board to the host via USB.
+    - Hold BOOT, press and release RESET, then release BOOT.
+    - Scan for the BOOTSEL device in MCU Update Manager.
+flash:
+  method: pending_verified_profile

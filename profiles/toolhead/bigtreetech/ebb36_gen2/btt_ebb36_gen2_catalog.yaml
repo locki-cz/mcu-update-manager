@@ -1,0 +1,27 @@
+id: btt_ebb36_gen2_catalog
+name: BigTreeTech EBB36 GEN2 V1.0
+vendor: BigTreeTech
+family: toolhead
+source:
+  - https://canbus.esoterical.online/toolhead_flashing/common_hardware/BigTreeTech%20EBB36%20Gen2/README.html
+  - https://global.bttwiki.com/EBB36_GEN2.html
+match:
+  mcu_name_hints:
+    - ebb
+    - 36
+    - gen2
+  transports:
+    - can
+    - usb
+build:
+  requires_esoterical_image_extraction: true
+initial_flash:
+  dfu_vid_pid: "0483:df11"
+  physical_steps:
+    - Power off the printer and verify the breakout board connections and USB/CAN selection jumper in the board guide.
+    - Connect USB to the breakout board and power the board. Hold BOOT, press and release RST, then release BOOT after a few seconds.
+    - Scan for the DFU device in MCU Update Manager.
+  after_katapult_steps:
+    - For CAN operation power off before restoring the USB/CAN jumper and connecting CAN.
+flash:
+  method: pending_verified_profile

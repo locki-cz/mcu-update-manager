@@ -1,0 +1,17 @@
+id: fysetc_spider
+name: FYSETC Spider
+vendor: FYSETC
+family: mainboard
+source:
+  - https://wiki.fysetc.com/docs/Controllers/SPIDER
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/Fysetc%20Spider%20V1.0/README.html
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/Fysetc%20Spider%20v2.2/README.html
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/Fysetc%20Spider%20v2.3/README.html
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/Fysetc%20Spider%20v3.0/README.html
+match:
+  mcu_name_hints:
+    - spider
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

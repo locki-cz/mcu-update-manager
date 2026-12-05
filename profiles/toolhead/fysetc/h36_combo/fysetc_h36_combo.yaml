@@ -1,0 +1,16 @@
+id: fysetc_h36_combo
+name: FYSETC H36 Combo
+vendor: FYSETC
+family: toolhead
+source:
+  - https://wiki.fysetc.com/docs/modules/H36%20Combo
+  - https://canbus.esoterical.online/toolhead_flashing/common_hardware/Fysetc%20H36/README.html
+match:
+  mcu_name_hints:
+    - h36
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

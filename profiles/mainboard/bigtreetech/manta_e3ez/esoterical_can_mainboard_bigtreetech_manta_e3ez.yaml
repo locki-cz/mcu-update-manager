@@ -1,0 +1,16 @@
+id: esoterical_can_mainboard_bigtreetech_manta_e3ez
+name: BigTreeTech Manta E3EZ
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/BigTreeTech%20Manta%20E3EZ/README.html
+match:
+  mcu_name_hints:
+    - manta
+    - e3ez
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

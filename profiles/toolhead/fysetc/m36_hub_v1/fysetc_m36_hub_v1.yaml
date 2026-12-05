@@ -1,0 +1,15 @@
+id: fysetc_m36_hub_v1
+name: FYSETC M36 HUB V1
+vendor: FYSETC
+family: toolhead
+source:
+  - https://wiki.fysetc.com/docs/modules/M36_HUB_V1
+match:
+  mcu_name_hints:
+    - m36
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

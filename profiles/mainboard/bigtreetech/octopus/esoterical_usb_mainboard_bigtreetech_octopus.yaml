@@ -1,0 +1,15 @@
+id: esoterical_usb_mainboard_bigtreetech_octopus
+name: BigTreeTech Octopus USB
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://usb.esoterical.online/hardware_config/BigTreeTech%20Octopus.html
+match:
+  mcu_name_hints:
+    - octopus
+  transports:
+    - usb
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

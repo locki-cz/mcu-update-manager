@@ -1,0 +1,15 @@
+id: fysetc_spider_king
+name: FYSETC Spider King
+vendor: FYSETC
+family: mainboard
+source:
+  - https://wiki.fysetc.com/docs/Controllers/FYSETC-SPIDER-KING
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/Fysetc%20Spider%20King/README.html
+match:
+  mcu_name_hints:
+    - spider
+    - king
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

@@ -1,0 +1,15 @@
+id: esoterical_can_mainboard_bigtreetech_octopus
+name: BigTreeTech Octopus
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/BigTreeTech%20Octopus/README.html
+match:
+  mcu_name_hints:
+    - octopus
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

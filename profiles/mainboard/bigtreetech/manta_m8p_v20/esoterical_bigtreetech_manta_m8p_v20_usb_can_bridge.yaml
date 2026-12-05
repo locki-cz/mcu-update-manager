@@ -1,0 +1,67 @@
+id: esoterical_bigtreetech_manta_m8p_v20_usb_can_bridge
+name: BigTreeTech Manta M8P V2.0 USB-CAN bridge
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://global.bttwiki.com/M8P-V2_0.html#dfu-update
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware.html
+source_images:
+  - esoterical-images/009.png
+  - esoterical-images/010.png
+match:
+  chips:
+    - stm32h723xx
+  mcu_name_hints:
+    - manta
+    - m8p
+    - v2
+  transports:
+    - usb
+    - can
+build:
+  firmware: klipper
+  architecture: stm32
+  processor: STM32H723
+  clock_reference: 25MHz crystal
+  bootloader_offset: 128KiB
+  communication: usb_to_canbus_bridge
+  usb_pins: PA11/PA12
+  can_rx_pin: PD0
+  can_tx_pin: PD1
+  can_bitrate: "{{ can_bitrate }}"
+bootloader:
+  firmware: katapult
+  type: katapult
+  architecture: stm32
+  processor: STM32H723
+  clock_reference: 25MHz crystal
+  bootloader_offset: 128KiB
+  communication: usb
+  usb_pins: PA11/PA12
+  application_start_offset: 128KiB
+  support_double_click_reset: true
+  status_led: true
+  status_led_pin: PC3
+initial_flash:
+  method: dfu_util
+  bootloader: katapult
+  dfu_vid_pid: "0483:df11"
+  artifact: "~/katapult/out/katapult.bin"
+  command: "dfu-util -R -a 0 -s 0x08000000:mass-erase:force:leave -D ~/katapult/out/katapult.bin -d 0483:df11"
+  physical_steps:
+    - Put the board into STM32 DFU mode.
+    - Connect USB to the board.
+    - Verify that 0483:df11 is visible before flashing.
+  after_katapult_steps:
+    - Disconnect USB and turn off any separate power to the board.
+    - Remove the BOOT jumper from the Manta M8P V2.0.
+    - Reconnect USB and restore power as needed. Scan for the USB Katapult device.
+    - Verify the Katapult device and its application offset before flashing Klipper or Kalico.
+update:
+  method: usb_katapult_or_make_flash
+  stop_klipper: true
+  enter_bootloader: "make flash FLASH_DEVICE={{ serial }}"
+  flash: "make flash FLASH_DEVICE={{ serial }}"
+  start_klipper: true
+flash:
+  method: usb_katapult_or_make_flash

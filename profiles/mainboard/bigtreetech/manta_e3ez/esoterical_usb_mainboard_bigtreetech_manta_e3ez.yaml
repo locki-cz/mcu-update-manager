@@ -1,0 +1,16 @@
+id: esoterical_usb_mainboard_bigtreetech_manta_e3ez
+name: BigTreeTech Manta E3EZ USB
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://usb.esoterical.online/hardware_config/BigTreeTech%20Manta%20E3EZ.html
+match:
+  mcu_name_hints:
+    - manta
+    - e3ez
+  transports:
+    - usb
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

@@ -1,0 +1,13 @@
+id: fysetc_stridemax_dual_fd_v2
+name: FYSETC StrideMax Dual FD V2
+vendor: FYSETC
+family: mainboard
+source:
+  - https://wiki.fysetc.com/docs/Controllers/STRIDEMAX_DUAL_FD_V2
+match:
+  mcu_name_hints:
+    - stridemax
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

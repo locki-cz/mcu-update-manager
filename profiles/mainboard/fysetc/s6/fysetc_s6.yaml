@@ -1,0 +1,13 @@
+id: fysetc_s6
+name: FYSETC S6
+vendor: FYSETC
+family: mainboard
+source:
+  - https://wiki.fysetc.com/docs/Controllers/FYSETC_S6
+match:
+  mcu_name_hints:
+    - s6
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

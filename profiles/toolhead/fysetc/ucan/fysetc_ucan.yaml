@@ -1,0 +1,13 @@
+id: fysetc_ucan
+name: FYSETC UCAN
+vendor: FYSETC
+family: adapter
+source:
+  - https://wiki.fysetc.com/docs/modules/UCAN
+match:
+  mcu_name_hints:
+    - ucan
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

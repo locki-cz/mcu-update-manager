@@ -1,0 +1,17 @@
+id: esoterical_can_mainboard_mellow_fly_super8_pro_h723
+name: Mellow Fly-Super8 Pro H723
+vendor: Mellow
+family: mainboard
+source:
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/Mellow%20Fly-Super8%20Pro%20H723/README.html
+match:
+  mcu_name_hints:
+    - super8
+    - pro
+    - h723
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

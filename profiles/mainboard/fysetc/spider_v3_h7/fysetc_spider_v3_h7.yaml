@@ -1,0 +1,16 @@
+id: fysetc_spider_v3_h7
+name: FYSETC Spider V3 H7
+vendor: FYSETC
+family: mainboard
+source:
+  - https://wiki.fysetc.com/docs/Controllers/SPIDER_V3_H7
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/Fysetc%20Spider%20v3.0%20H7/README.html
+match:
+  chips:
+    - stm32h723xx
+  mcu_name_hints:
+    - spider
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

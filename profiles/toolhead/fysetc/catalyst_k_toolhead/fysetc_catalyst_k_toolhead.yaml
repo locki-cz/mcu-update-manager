@@ -1,0 +1,15 @@
+id: fysetc_catalyst_k_toolhead
+name: FYSETC Catalyst.K ToolHead
+vendor: FYSETC
+family: toolhead
+source:
+  - https://wiki.fysetc.com/docs/modules/Catalyst.K%20ToolHead
+match:
+  mcu_name_hints:
+    - catalyst
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

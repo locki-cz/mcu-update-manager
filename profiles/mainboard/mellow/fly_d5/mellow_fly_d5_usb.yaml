@@ -1,0 +1,43 @@
+id: mellow_fly_d5_usb
+name: Mellow FLY-D5 USB
+vendor: Mellow
+family: mainboard
+source:
+  - https://mellow-3d.github.io/fly_d5_katapult_usb.html
+  - https://mellow-3d.github.io/fly_d5_klipper_usb.html
+match:
+  chips:
+    - stm32f072xx
+  mcu_name_hints:
+    - d5
+  transports:
+    - usb
+build:
+  firmware: klipper
+  architecture: stm32
+  processor: STM32F072
+  clock_reference: 8MHz crystal
+  bootloader_offset: 8KiB
+  communication: usb
+  usb_pins: PA11/PA12
+bootloader:
+  firmware: katapult
+  type: katapult
+  architecture: stm32
+  processor: STM32F072
+  clock_reference: 8MHz crystal
+  application_start_offset: 8KiB
+  communication: usb
+  usb_pins: PA11/PA12
+initial_flash:
+  method: dfu_util
+  bootloader: katapult
+  dfu_vid_pid: "0483:df11"
+  command: "make flash FLASH_DEVICE=0483:df11"
+update:
+  method: usb_katapult
+  stop_klipper: true
+  flash: "make KCONFIG_CONFIG={{ config }} flash FLASH_DEVICE={{ serial }}"
+  start_klipper: true
+flash:
+  method: pending_usb_profile

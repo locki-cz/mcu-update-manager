@@ -1,0 +1,31 @@
+id: fysetc_sb_combo_v2
+name: FYSETC SB Combo V2
+vendor: FYSETC
+family: toolhead
+source:
+  - https://usb.esoterical.online/hardware_config/STM32/Fysetc_SB_Combo_V2.html
+  - https://wiki.fysetc.com/docs/modules/SB_Combo_V2
+  - https://canbus.esoterical.online/toolhead_flashing/common_hardware/Fysetc%20SB%20Combo%20V2/README.html
+match:
+  mcu_name_hints:
+    - sb
+    - combo
+  transports:
+    - can
+build:
+  firmware: klipper
+  architecture: stm32
+  processor: STM32F072
+  clock_reference: 12MHz crystal
+  communication: canbus
+  can_rx_pin: PB8
+  can_tx_pin: PB9
+  requires_manual_menuconfig: true
+initial_flash:
+  dfu_vid_pid: "0483:df11"
+  physical_steps:
+    - Connect the board to the host via USB.
+    - Hold BOOT, press and release RESET, then release BOOT.
+    - Scan for the DFU device in MCU Update Manager.
+flash:
+  method: pending_verified_profile

@@ -1,0 +1,31 @@
+id: esoterical_can_toolhead_fysetc_pitb_v20
+name: Fysetc PITB V2.0
+vendor: FYSETC
+family: toolhead
+source:
+  - https://canbus.esoterical.online/toolhead_flashing/common_hardware/Fysetc%20PITB%20V2.0/README.html
+match:
+  mcu_name_hints:
+    - pitb
+    - v2
+  transports:
+    - can
+build:
+  firmware: klipper
+  architecture: rp2040
+  processor: RP2040
+  communication: canbus
+  can_rx_gpio: gpio9
+  can_tx_gpio: gpio8
+  requires_manual_menuconfig: true
+initial_flash:
+  boot_vid_pid: "2e8a:0003"
+  physical_steps:
+    - Power off the printer, disconnect the CAN cable, and connect the board to the host via USB.
+    - Hold BT0, press and release RST, then release BT0 after a few seconds.
+    - Scan for the BOOTSEL device in MCU Update Manager.
+    - For CAN operation verify the CAN mode jumper as shown in the board documentation.
+flash:
+  method: pending_verified_profile
+  # Fysetc SB Combo V2 is provided by exact profile: fysetc_sb_combo_v2
+  # Fysetc SB-CAN-TH is provided by exact profile: fysetc_sb_can_toolhead

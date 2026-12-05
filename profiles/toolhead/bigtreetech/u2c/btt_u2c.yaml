@@ -1,0 +1,16 @@
+id: btt_u2c
+name: BigTreeTech U2C
+vendor: BigTreeTech
+family: adapter
+source:
+  - https://global.bttwiki.com/U2C.html
+match:
+  mcu_name_hints:
+    - u2c
+  transports:
+    - usb
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

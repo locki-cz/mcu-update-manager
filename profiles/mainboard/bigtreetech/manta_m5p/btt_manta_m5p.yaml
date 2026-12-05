@@ -1,0 +1,14 @@
+id: btt_manta_m5p
+name: BigTreeTech Manta M5P
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://global.bttwiki.com/M5P.html
+match:
+  mcu_name_hints:
+    - manta
+    - m5p
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

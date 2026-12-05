@@ -1,0 +1,17 @@
+id: esoterical_usb_mainboard_bigtreetech_manta_m8p_v20
+name: BigTreeTech Manta M8P V2.0 USB
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://usb.esoterical.online/hardware_config/BigTreeTech%20Manta%20M8P%20V2.0.html
+match:
+  mcu_name_hints:
+    - manta
+    - m8p
+    - v2
+  transports:
+    - usb
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

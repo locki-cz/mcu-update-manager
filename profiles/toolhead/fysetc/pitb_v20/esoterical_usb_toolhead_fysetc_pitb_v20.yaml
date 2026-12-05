@@ -1,0 +1,26 @@
+id: esoterical_usb_toolhead_fysetc_pitb_v20
+name: Fysetc PITB V2.0 USB
+vendor: FYSETC
+family: toolhead
+source:
+  - https://usb.esoterical.online/hardware_config/Fysetc%20PITB%20V2.0.html
+match:
+  mcu_name_hints:
+    - pitb
+    - v2
+  transports:
+    - usb
+build:
+  firmware: klipper
+  architecture: rp2040
+  processor: RP2040
+  communication: usb
+  requires_manual_menuconfig: true
+initial_flash:
+  boot_vid_pid: "2e8a:0003"
+  physical_steps:
+    - Power off the printer, disconnect the CAN cable, and connect the board to the host via USB.
+    - Hold BT0, press and release RST, then release BT0 after a few seconds.
+    - Scan for the BOOTSEL device in MCU Update Manager.
+flash:
+  method: pending_verified_profile

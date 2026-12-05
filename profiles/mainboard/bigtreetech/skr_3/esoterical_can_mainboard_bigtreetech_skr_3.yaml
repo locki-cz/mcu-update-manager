@@ -1,0 +1,15 @@
+id: esoterical_can_mainboard_bigtreetech_skr_3
+name: BigTreeTech SKR-3
+vendor: BigTreeTech
+family: mainboard
+source:
+  - https://canbus.esoterical.online/mainboard_flashing/common_hardware/BigTreeTech%20SKR-3/README.html
+match:
+  mcu_name_hints:
+    - skr
+  transports:
+    - can
+build:
+  requires_esoterical_image_extraction: true
+flash:
+  method: pending_verified_profile

@@ -1,0 +1,20 @@
+id: fysetc_chameleon_x5
+name: FYSETC CHAMELEON X5
+vendor: FYSETC
+family: mainboard
+source:
+  - https://docs.fysetc.com/en/article/chameleon-x5-12smdty/
+  - https://wiki.fysetc.com/docs/Controllers
+  - https://wiki.fysetc.com/docs/Controllers/CHAMELEON%20X5
+match:
+  mcu_name_hints:
+    - chameleon
+build:
+  requires_esoterical_image_extraction: true
+initial_flash:
+  dfu_vid_pid: "0483:df11"
+  physical_steps:
+    - Hold BOOT, press and release RESET, then release BOOT.
+    - Scan for the DFU device in MCU Update Manager.
+flash:
+  method: pending_verified_profile
