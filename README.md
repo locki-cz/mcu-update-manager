@@ -47,7 +47,7 @@ Machine opens with configured devices only. A scan finds unconfigured devices.
 
 ## Updates through Moonraker
 
-Installation automatically adds **mcu_update_manager** to the software Update
+Installation automatically adds **mcu-update-manager** to the software Update
 Manager. It updates the **backend and hardware catalog** from main, not the
 compiled Mainsail panel. Apply updates only while idle.
 

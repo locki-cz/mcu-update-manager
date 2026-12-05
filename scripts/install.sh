@@ -44,7 +44,7 @@ if [[ "$(git -C "$REPO_DIR" remote get-url origin)" != 'https://github.com/locki
     exit 1
 fi
 if [[ -e "$USER_CONFIG" ]] || grep -Eiq '^[[:space:]]*\[(mcu_update_manager|update_manager[[:space:]]+mcu_update_manager)\]' "$MOONRAKER_CONF" || \
-   grep -Eq '^[[:space:]]*\[include[[:space:]]+.*mcu[_-]update[_-]manager.*\.cfg\]' "$MOONRAKER_CONF"; then
+   grep -Eq '^[[:space:]]*\[(update_manager[[:space:]]+mcu-update-manager|include[[:space:]]+.*mcu[_-]update[_-]manager.*\.cfg)\]' "$MOONRAKER_CONF"; then
     echo 'Existing MCU Manager configuration found. Migration requires manual review; nothing was changed.' >&2
     exit 1
 fi
@@ -175,7 +175,7 @@ if ! grep -Fqx "$INCLUDE" "$MOONRAKER_CONF"; then
     printf '\n%s\n' "$INCLUDE" >> "$MOONRAKER_CONF"
 fi
 echo 'Registering MCU Update Manager for automatic backend and catalog updates...'
-printf '\n[update_manager mcu_update_manager]\ntype: git_repo\nchannel: dev\npath: ~/mcu-update-manager\norigin: https://github.com/locki-cz/mcu-update-manager.git\nprimary_branch: main\nmanaged_services: moonraker\n' >> "$MOONRAKER_CONF"
+printf '\n[update_manager mcu-update-manager]\ntype: git_repo\nchannel: dev\npath: ~/mcu-update-manager\norigin: https://github.com/locki-cz/mcu-update-manager.git\nprimary_branch: main\nmanaged_services: moonraker\n' >> "$MOONRAKER_CONF"
 if "$new_aldis"; then
     printf '\n[update_manager aldis]\ntype: executable\nchannel: stable\nrepo: mjonuschat/aldis\npath: ~/aldis\nmanaged_services: aldis\n' >> "$MOONRAKER_CONF"
 else

@@ -50,7 +50,7 @@ Fresh installation registers the MCU Manager backend automatically. For an
 already reviewed Git installation the equivalent section is:
 
 ```ini
-[update_manager mcu_update_manager]
+[update_manager mcu-update-manager]
 type: git_repo
 channel: dev
 path: ~/mcu-update-manager

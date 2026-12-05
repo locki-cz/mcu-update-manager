@@ -24,6 +24,10 @@ class UninstallTests(unittest.TestCase):
         source = "[include other.cfg]\n[server]\nport: 7125\n"
         self.assertEqual(module.remove_integration(source, set()), source)
 
+    def test_hyphenated_update_registration_is_removed(self):
+        source = "[update_manager mcu-update-manager]\norigin: https://github.com/locki-cz/mcu-update-manager.git\n[server]\nport: 7125\n"
+        self.assertEqual(module.remove_integration(source, set()), "[server]\nport: 7125\n")
+
     def test_foreign_registration_is_rejected(self):
         with self.assertRaises(ValueError):
             module.remove_integration("[update_manager mcu_update_manager]\norigin: https://example.com/other.git\n", set())

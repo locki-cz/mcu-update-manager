@@ -15,6 +15,7 @@ class InstallSafetyTest(unittest.TestCase):
                         "path": "~/mcu-update-manager",
                         "origin": "https://github.com/locki-cz/mcu-update-manager.git"}
         install_safety.verify_manager_registration({"update_manager mcu_update_manager": registration})
+        install_safety.verify_manager_registration({"update_manager mcu-update-manager": registration})
         with self.assertRaises(ValueError):
             install_safety.verify_manager_registration({})
         with self.assertRaises(ValueError):

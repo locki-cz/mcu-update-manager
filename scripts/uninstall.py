@@ -18,7 +18,7 @@ def remove_integration(text, includes):
         if not section:
             return
         header = section[0].strip().lower()
-        if header == "[update_manager mcu_update_manager]":
+        if header in {"[update_manager mcu_update_manager]", "[update_manager mcu-update-manager]"}:
             body = "".join(section)
             if not re.search(r"^origin:\s*https://github\.com/locki-cz/mcu-update-manager\.git\s*$", body, re.M):
                 raise ValueError("Update Manager registration is not owned by this project.")

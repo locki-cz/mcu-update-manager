@@ -126,7 +126,9 @@ def report_cartographer():
 
 
 def verify_manager_registration(config):
-    registration = config.get("update_manager mcu_update_manager")
+    registration = config.get("update_manager mcu-update-manager")
+    if registration is None:
+        registration = config.get("update_manager mcu_update_manager")
     if not isinstance(registration, dict):
         raise ValueError("MCU Update Manager registration is missing from Moonraker's active configuration")
     expected = {"type": "git_repo", "channel": "dev", "primary_branch": "main",
