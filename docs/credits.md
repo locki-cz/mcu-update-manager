@@ -2,7 +2,7 @@
 
 Thank you to all upstream maintainers, contributors and hardware documentation
 authors. Without their work this project would not be possible. They do not
-endorse MCU Update Manager and are not affiliated with it.
+endorse mcu-update-manager and are not affiliated with it.
 
 - [Mainsail](https://github.com/mainsail-crew/mainsail), [Moonraker](https://github.com/Arksine/moonraker), [Klipper](https://github.com/Klipper3d/klipper), [Kalico](https://github.com/KalicoCrew/kalico): UI, API and firmware foundations.
 - [Aldis](https://github.com/mjonuschat/aldis), [Katapult](https://github.com/Arksine/katapult): MCU updates and bootloaders.

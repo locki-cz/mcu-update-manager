@@ -2,6 +2,10 @@
 
 ## v0.1.0 Beta - 2026-12-05
 
+Fresh-install naming: mcu-update-manager in the panel, software updates, user
+configuration paths and API namespace. The beta UI and backend must be installed
+together; old test builds are not compatible with this namespace.
+
 ### Added
 - Add device reconnection instructions with board-specific or transport-aware guidance.
 - STM32 application installation through a selected existing USB Katapult device,

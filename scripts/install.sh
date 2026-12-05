@@ -7,9 +7,9 @@ MOONRAKER_DIR=${MOONRAKER_DIR:-$HOME/moonraker}
 MOONRAKER_CONF=${MOONRAKER_CONF:-$HOME/printer_data/config/moonraker.conf}
 COMPONENT="$MOONRAKER_DIR/moonraker/components/mcu_update_manager.py"
 RELEASE_TAG=v0.1.0
-ASSET=mainsail-mcu-v2.19.0.tar.gz
+ASSET=mainsail-mcu-update-manager-v2.19.0.tar.gz
 DOWNLOAD_URL="https://github.com/locki-cz/mcu-update-manager/releases/download/$RELEASE_TAG/$ASSET"
-USER_CONFIG="$HOME/printer_data/config/mcu_update_manager/mcu_update_manager.cfg"
+USER_CONFIG="$HOME/printer_data/config/mcu-update-manager/mcu-update-manager.cfg"
 INCLUDE="[include $USER_CONFIG]"
 
 for path in "$MAINSAIL_DIR/index.html" "$MOONRAKER_CONF" "$MOONRAKER_DIR/moonraker/components" "$REPO_DIR/moonraker_component_entry.py"; do
@@ -18,7 +18,7 @@ for path in "$MAINSAIL_DIR/index.html" "$MOONRAKER_CONF" "$MOONRAKER_DIR/moonrak
         exit 1
     fi
 done
-if grep -Fqx '[include ~/mcu-update-manager/mcu_update_manager.cfg]' "$MOONRAKER_CONF"; then
+if grep -Fqx '[include ~/mcu-update-manager/mcu-update-manager.cfg]' "$MOONRAKER_CONF"; then
     echo 'Existing tilde-based MCU Manager include requires manual review; no changes were made.' >&2
     exit 1
 fi
@@ -59,7 +59,7 @@ tmp_dir=$(mktemp -d)
 trap 'rm -rf -- "$tmp_dir"' EXIT
 printf 'Downloading Mainsail v2.19.0 build...\n'
 curl --fail --location --retry 2 --output "$tmp_dir/$ASSET" "$DOWNLOAD_URL"
-printf '%s  %s\n' '2d1fbaec198d4fba4237b5c829037561ee4f14c062cc31527d90fabc07763b8f' "$tmp_dir/$ASSET" | sha256sum -c -
+printf '%s  %s\n' '2c29c15cea4f82316ff6a5746d9661558fc8f125d2a76ff97798c1eee89f33e6' "$tmp_dir/$ASSET" | sha256sum -c -
 tar -tzf "$tmp_dir/$ASSET" > "$tmp_dir/contents.txt"
 if ! grep -Eq '^\./?index\.html$' "$tmp_dir/contents.txt" || ! grep -q '/assets/' "$tmp_dir/contents.txt"; then
     echo 'Release archive is missing index.html or assets; nothing was installed.' >&2
@@ -162,8 +162,8 @@ fi
 printf 'Backups: %s\n' "$backup_dir"
 
 mkdir -p "$(dirname "$USER_CONFIG")"
-sed "s|^devices_path:.*|devices_path: $HOME/printer_data/config/mcu_update_manager/devices.yaml|" \
-    "$REPO_DIR/mcu_update_manager.cfg" > "$USER_CONFIG"
+sed "s|^devices_path:.*|devices_path: $HOME/printer_data/config/mcu-update-manager/devices.yaml|" \
+    "$REPO_DIR/mcu-update-manager.cfg" > "$USER_CONFIG"
 
 # Keep the entry point linked to the checkout so backend updates cannot leave a stale copy in Moonraker.
 ln -sfn "$REPO_DIR/moonraker_component_entry.py" "$COMPONENT"
@@ -174,7 +174,7 @@ fi
 if ! grep -Fqx "$INCLUDE" "$MOONRAKER_CONF"; then
     printf '\n%s\n' "$INCLUDE" >> "$MOONRAKER_CONF"
 fi
-echo 'Registering MCU Update Manager for automatic backend and catalog updates...'
+echo 'Registering mcu-update-manager for automatic backend and catalog updates...'
 printf '\n[update_manager mcu-update-manager]\ntype: git_repo\nchannel: dev\npath: ~/mcu-update-manager\norigin: https://github.com/locki-cz/mcu-update-manager.git\nprimary_branch: main\nmanaged_services: moonraker\n' >> "$MOONRAKER_CONF"
 if "$new_aldis"; then
     printf '\n[update_manager aldis]\ntype: executable\nchannel: stable\nrepo: mjonuschat/aldis\npath: ~/aldis\nmanaged_services: aldis\n' >> "$MOONRAKER_CONF"
@@ -187,7 +187,7 @@ sudo systemctl restart moonraker
 printf 'Waiting for Moonraker API...\n'
 for attempt in {1..20}; do
     if curl --fail --silent --show-error --max-time 30 \
-        'http://127.0.0.1:7125/machine/mcu_update_manager/status?configured_only=true' \
+        'http://127.0.0.1:7125/machine/mcu-update-manager/status?configured_only=true' \
         -o "$tmp_dir/status.json" 2>/dev/null; then
         python3 - "$tmp_dir/status.json" <<'PY'
 import json
@@ -198,7 +198,7 @@ with open(sys.argv[1], encoding="utf-8") as status_file:
 result = data.get("result", data)
 if not isinstance(result, dict) or "devices" not in result:
     raise SystemExit("MCU API returned an unexpected response")
-print("MCU Update Manager API OK; detected devices:", len(result["devices"]))
+print("mcu-update-manager API OK; detected devices:", len(result["devices"]))
 PY
         python3 "$REPO_DIR/scripts/install_safety.py" registration
         echo 'Waiting for the Aldis agent to connect...'

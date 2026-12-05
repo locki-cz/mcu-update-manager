@@ -526,7 +526,7 @@ def reset_log(log_path: Path, result: dict[str, Any]) -> None:
         "artifact": result.get("preflight", {}).get("artifact"),
         "started_at": result.get("flash", {}).get("started_at"),
     }
-    log_path.write_text("# MCU Update Manager flash log\n" + json.dumps(header, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    log_path.write_text("# mcu-update-manager flash log\n" + json.dumps(header, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def mark_last_good_artifact(flash_dir: Path, result: dict[str, Any]) -> None:
@@ -557,7 +557,7 @@ def mark_last_good_artifact(flash_dir: Path, result: dict[str, Any]) -> None:
 
     record = {
         "schema_version": 1,
-        "project": "MCU Update Manager",
+        "project": "mcu-update-manager",
         "device": result.get("device"),
         "profile": result.get("profile"),
         "artifact": {

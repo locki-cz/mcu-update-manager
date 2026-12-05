@@ -18,7 +18,7 @@ def remove_integration(text, includes):
         if not section:
             return
         header = section[0].strip().lower()
-        if header in {"[update_manager mcu_update_manager]", "[update_manager mcu-update-manager]"}:
+        if header == "[update_manager mcu-update-manager]":
             body = "".join(section)
             if not re.search(r"^origin:\s*https://github\.com/locki-cz/mcu-update-manager\.git\s*$", body, re.M):
                 raise ValueError("Update Manager registration is not owned by this project.")
@@ -45,10 +45,10 @@ def main():
     conf = home / "printer_data/config/moonraker.conf"
     component = home / "moonraker/moonraker/components/mcu_update_manager.py"
     includes = {
-        f"[include {home}/printer_data/config/mcu_update_manager/mcu_update_manager.cfg]",
-        "[include ~/printer_data/config/mcu_update_manager/mcu_update_manager.cfg]",
-        f"[include {repo}/mcu_update_manager.cfg]",
-        "[include ~/mcu-update-manager/mcu_update_manager.cfg]",
+        f"[include {home}/printer_data/config/mcu-update-manager/mcu-update-manager.cfg]",
+        "[include ~/printer_data/config/mcu-update-manager/mcu-update-manager.cfg]",
+        f"[include {repo}/mcu-update-manager.cfg]",
+        "[include ~/mcu-update-manager/mcu-update-manager.cfg]",
     }
     original = conf.read_text()
     updated = remove_integration(original, includes)

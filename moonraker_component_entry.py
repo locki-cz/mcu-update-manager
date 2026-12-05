@@ -1,4 +1,4 @@
-"""Moonraker component entry point for an MCU Update Manager checkout."""
+"""Moonraker component entry point for an mcu-update-manager checkout."""
 
 from pathlib import Path
 import sys

@@ -187,7 +187,7 @@ def main() -> None:
     verify_parser.add_argument("--printer-objects-json")
     verify_parser.add_argument("--can-query-output")
 
-    status_parser = subparsers.add_parser("status", help="Collect GUI-friendly MCU Update Manager status")
+    status_parser = subparsers.add_parser("status", help="Collect GUI-friendly mcu-update-manager status")
     status_parser.add_argument("--printer-cfg", required=True)
     status_parser.add_argument("--serial-dir", default="/dev/serial/by-id")
     status_parser.add_argument("--profiles", nargs="+", default=["profiles"])

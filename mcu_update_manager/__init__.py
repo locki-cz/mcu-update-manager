@@ -1,3 +1,3 @@
-"""MCU Update Manager backend prototype."""
+"""mcu-update-manager backend prototype."""
 
 __version__ = "0.1.0"

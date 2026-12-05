@@ -129,7 +129,7 @@ class FirmwareSourceTest(unittest.TestCase):
 def init_repo(path: Path) -> Path:
     git(path, "init")
     git(path, "config", "user.email", "test@example.invalid")
-    git(path, "config", "user.name", "MCU Update Manager Test")
+    git(path, "config", "user.name", "mcu-update-manager Test")
     (path / "file.txt").write_text("first\n", encoding="utf-8")
     git(path, "add", "file.txt")
     git(path, "commit", "-m", "first")

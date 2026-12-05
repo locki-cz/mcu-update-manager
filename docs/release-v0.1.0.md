@@ -1,14 +1,14 @@
-# MCU Update Manager - Beta
+# mcu-update-manager - Beta
 
 **Public beta for Klipper and Kalico. Test while idle, back up first and verify
 the board settings before flashing.**
 
-![MCU Update Manager](https://raw.githubusercontent.com/locki-cz/mcu-update-manager/main/docs/project-banner.png)
+![mcu-update-manager](https://raw.githubusercontent.com/locki-cz/mcu-update-manager/main/docs/project-banner.png)
 
 **Aldis** builds and flashes updates for supported running MCUs using their
 embedded build configuration and manages the Klipper service during updates.
 
-**MCU Update Manager** adds the Mainsail GUI, discovery, custom profiles and a
+**mcu-update-manager** adds the Mainsail GUI, discovery, custom profiles and a
 guided initial setup for supported DFU/BOOTSEL and Katapult devices.
 
 ## Quick start

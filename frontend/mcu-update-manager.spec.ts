@@ -410,9 +410,9 @@ describe('custom profile templates', () => {
         expect(vm.customProfileFields.processor).toBe('STM32H723')
         expect(vm.customCommunicationChoice).toBe('usb_to_canbus_bridge')
         expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-            '/machine/mcu_update_manager/profile/options',
-            '/machine/mcu_update_manager/profile/options',
-            '/machine/mcu_update_manager/profile?profile_id=manta',
+            '/machine/mcu-update-manager/profile/options',
+            '/machine/mcu-update-manager/profile/options',
+            '/machine/mcu-update-manager/profile?profile_id=manta',
         ])
     })
 
@@ -541,8 +541,8 @@ describe('MCU device scan errors', () => {
         expect(vm.loading).toBe(false)
         expect(vm.loaded).toBe(true)
         expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-            '/machine/mcu_update_manager/status?configured_only=true',
-            '/machine/mcu_update_manager/operation',
+            '/machine/mcu-update-manager/status?configured_only=true',
+            '/machine/mcu-update-manager/operation',
         ])
     })
 
@@ -566,7 +566,7 @@ describe('MCU device scan errors', () => {
             .mockResolvedValueOnce(response({ result: { job: null } }))
         vi.stubGlobal('fetch', fetch)
         await panel().refresh(true)
-        expect(fetch.mock.calls[0][0]).toBe('/machine/mcu_update_manager/status?refresh_repositories=true')
+        expect(fetch.mock.calls[0][0]).toBe('/machine/mcu-update-manager/status?refresh_repositories=true')
     })
 
     it('does not hide a missing discovery endpoint', async () => {

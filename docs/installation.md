@@ -11,6 +11,13 @@ It preserves existing Aldis installations; when Aldis is absent it installs a
 checksum-verified official release and uses Aldis's own permission/agent setup.
 It does not flash boards, edit printer.cfg or restart Klipper.
 
+The public name, software update entry and installation directory are
+mcu-update-manager. The user configuration is
+~/printer_data/config/mcu-update-manager/mcu-update-manager.cfg; the HTTP API
+uses /machine/mcu-update-manager/. Only internal Python/Moonraker component
+identifiers retain underscores, including [mcu_update_manager]. Do not rename
+that section: Moonraker uses it to load the Python component.
+
 ## Fresh install
 
 ```bash
@@ -20,10 +27,8 @@ cd mcu-update-manager
 bash install.sh
 ```
 
-The source checkout must be clean, on main and use the official origin. Existing
-MCU Manager configurations require reviewed migration; do not delete them to
-bypass the check. Custom profiles and confirmed device mappings must remain
-outside the Git checkout.
+Use a clean checkout on main with the official origin. This beta targets fresh
+installations. Custom profiles and device mappings are stored outside Git.
 
 If Cartographer is present in Aldis's runtime inventory or in Klipper's active
 settings (including a disconnected configured probe), the final checks require
@@ -95,7 +100,7 @@ layouts and split/include-based update registrations require manual review.
 
 ```bash
 systemctl is-active moonraker aldis
-curl -fsS 'http://127.0.0.1:7125/machine/mcu_update_manager/status?configured_only=true'
+curl -fsS 'http://127.0.0.1:7125/machine/mcu-update-manager/status?configured_only=true'
 journalctl -u moonraker -n 80 --no-pager
 ```
 

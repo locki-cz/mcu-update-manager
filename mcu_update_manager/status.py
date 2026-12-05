@@ -104,7 +104,7 @@ def collect_status(
     mark_previous_artifact_option(firmware_source, has_previous_artifact)
 
     return {
-        "project": "MCU Update Manager",
+        "project": "mcu-update-manager",
         "schema_version": 1,
         "status": "ok",
         "firmware_source": firmware_source,

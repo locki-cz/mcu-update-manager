@@ -973,7 +973,7 @@ def reset_vendor_log(log_path: Path, result: dict[str, Any]) -> None:
         "vendor_firmware": result.get("vendor_firmware"),
         "started_at": result.get("flash", {}).get("started_at"),
     }
-    log_path.write_text("# MCU Update Manager Cartographer flash log\n" + json.dumps(header, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    log_path.write_text("# mcu-update-manager Cartographer flash log\n" + json.dumps(header, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def now_iso() -> str:

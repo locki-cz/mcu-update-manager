@@ -895,7 +895,7 @@
                     <v-alert v-if="customProfileError" dense text type="error">{{ customProfileError }}</v-alert>
                     <v-alert v-if="customHardwareOptionsError" dense text type="error">
                         Hardware choices could not be loaded: {{ customHardwareOptionsError }}
-                        Update the MCU Update Manager backend and restart Moonraker.
+                        Update the mcu-update-manager backend and restart Moonraker.
                         <v-btn small text color="error" :loading="customHardwareOptionsLoading" @click="loadCustomHardwareOptions">Retry</v-btn>
                     </v-alert>
                     <v-alert dense text type="warning">
@@ -1989,7 +1989,7 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
         try {
             const query = new URLSearchParams({ device_id: device.id })
             const result = await this.fetchApi<{ content: string; filename: string }>(
-                `/machine/mcu_update_manager/log?${query.toString()}`
+                `/machine/mcu-update-manager/log?${query.toString()}`
             )
             const url = URL.createObjectURL(new Blob([result.content], { type: 'text/plain;charset=utf-8' }))
             const link = document.createElement('a')
@@ -2116,7 +2116,7 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
         this.customHardwareOptionsError = ''
         try {
             const options = await this.fetchApi<{ processors: Record<string, CustomProcessorOptions> }>(
-                '/machine/mcu_update_manager/profile/options'
+                '/machine/mcu-update-manager/profile/options'
             )
             if (!options?.processors || !Object.keys(options.processors).length)
                 throw new Error('The backend returned no processor options.')
@@ -2140,7 +2140,7 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
         }
         try {
             const detail = await this.fetchApi<{ fields: Partial<CustomProfileFields> }>(
-                `/machine/mcu_update_manager/profile?profile_id=${encodeURIComponent(profileId)}`
+                `/machine/mcu-update-manager/profile?profile_id=${encodeURIComponent(profileId)}`
             )
             if (requestId !== this.customProfileTemplateRequestId) return
             this.customProfileFields = {
@@ -2159,7 +2159,7 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
         this.customProfileError = ''
         try {
             const result = await this.fetchApi<{ profile: { id: string } }>(
-                '/machine/mcu_update_manager/profile/save', {
+                '/machine/mcu-update-manager/profile/save', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -2748,7 +2748,7 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
         this.startScanProgress()
 
         try {
-            const path = '/machine/mcu_update_manager/status' + (checkUpdates ? '?refresh_repositories=true' : '?configured_only=true')
+            const path = '/machine/mcu-update-manager/status' + (checkUpdates ? '?refresh_repositories=true' : '?configured_only=true')
             const status = await this.fetchApi<McuUpdateManagerStatus>(path)
             this.status = status
             await this.refreshAldisStatus()
@@ -3001,7 +3001,7 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
         let expectedSelected: string
         try {
             const preview = await this.fetchApi<{ status?: string; message?: string; comparison?: { current: string; selected: string; removed: { count: number; commits: string[] }; added: { count: number; commits: string[] } } }>(
-                '/machine/mcu_update_manager/compare_firmware_ref',
+                '/machine/mcu-update-manager/compare_firmware_ref',
                 { body: JSON.stringify({ firmware_ref: this.selectedFirmwareRef }), headers: { 'Content-Type': 'application/json' }, method: 'POST' }
             )
             if (!preview.comparison) throw new Error(preview.message || 'Could not compare the selected versions.')
@@ -3027,7 +3027,7 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
 
         try {
             const result = await this.fetchApi<{ job_id?: string; status?: string; message?: string }>(
-                '/machine/mcu_update_manager/switch_firmware_ref',
+                '/machine/mcu-update-manager/switch_firmware_ref',
                 {
                     body: JSON.stringify({
                         firmware_ref: this.selectedFirmwareRef,
@@ -3095,7 +3095,7 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
                 flash?: { error?: string; flash_log?: string; status?: string }
                 job_id?: string
                 status?: string
-            }>(`/machine/mcu_update_manager/${action}`, {
+            }>(`/machine/mcu-update-manager/${action}`, {
                 body: JSON.stringify({
                     device_id: device.id,
                     ...extra,
@@ -3175,7 +3175,7 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
     async performOperationRefresh() {
         try {
             const snapshot = await this.fetchApi<McuUpdateManagerOperationStatus>(
-                '/machine/mcu_update_manager/operation'
+                '/machine/mcu-update-manager/operation'
             )
             const job = snapshot.job
             const active = ['queued', 'running'].includes(job?.status ?? '')

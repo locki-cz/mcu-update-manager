@@ -1,6 +1,6 @@
-# MCU Update Manager
+# mcu-update-manager
 
-![MCU Update Manager](docs/project-banner.png)
+![mcu-update-manager](docs/project-banner.png)
 
 Discover and update **Klipper / Kalico** MCU firmware from Mainsail.
 USB, CAN, custom profiles, guided setup and Cartographer support.
@@ -9,7 +9,7 @@ USB, CAN, custom profiles, guided setup and Cartographer support.
 embedded build configuration, builds matching firmware from the host source and
 flashes it over USB/CAN, managing the Klipper service during the update.
 
-**MCU Update Manager** is the Mainsail GUI with a Moonraker backend. It adds
+**mcu-update-manager** is the Mainsail GUI with a Moonraker backend. It adds
 device discovery, hardware profiles and a flashing wizard for supported
 DFU/BOOTSEL devices and Katapult setup, including reconnection instructions.
 
@@ -27,9 +27,9 @@ cd ~ && git clone https://github.com/locki-cz/mcu-update-manager.git && bash ./m
 Requires **Mainsail 2.19.0**, Python 3.11+ and standard Klipper/Moonraker paths.
 The installer checks Aldis, installs it if absent, checks used Cartographer
 dependencies, creates backups and registers Moonraker updates. It does not flash
-firmware. [Existing/custom installations](docs/installation.md) need reviewed migration.
+firmware. This beta targets [fresh installations](docs/installation.md).
 
-Refresh with **Ctrl+F5**, then open **Machine > MCU Update Manager**.
+Refresh with **Ctrl+F5**, then open **Machine > mcu-update-manager**.
 
 ![MCU panel](docs/mcu-update-manager.png)
 
