@@ -21,9 +21,11 @@ Requires **Mainsail 2.19.0**, Python 3.11+ and standard paths. Installation crea
 backups, checks dependencies and registers backend/catalog Moonraker updates.
 The compiled UI is updated separately; installation does not flash boards.
 
-**Limits:** 181 catalog profiles do not mean 181 hardware-tested boards.
-Application continuation in Add device supports reviewed STM32 USB Katapult
-profiles; CAN Katapult and RP2040 continuation remain incomplete.
+**Hardware confirmation:** you verify the exact board revision, MCU, clock,
+offsets and USB/CAN pins before confirming a profile-based flash. The 181
+profiles are starting configurations, not a substitute for this human check.
+Confirmation does not bypass missing settings or unfinished flash workflows.
+[Current workflow coverage](https://github.com/locki-cz/mcu-update-manager/blob/main/docs/workflow.md#known-limitations).
 
 [Installation / removal](https://github.com/locki-cz/mcu-update-manager/blob/main/docs/installation.md) |
 [Hardware](https://github.com/locki-cz/mcu-update-manager/blob/main/docs/hardware.md) |

@@ -53,15 +53,21 @@ compiled Mainsail panel. Apply updates only while idle.
 
 [Existing-install configuration](docs/installation.md#moonraker-updates)
 
-## Hardware and limits
+## Hardware and confirmation
 
 [181 catalog profiles](docs/hardware.md) | [Request hardware / submit a PR](CONTRIBUTING.md)
 
-- Listed hardware is not necessarily tested or automatically flashable.
-- Add device application continuation supports reviewed **STM32 USB Katapult**
-  profiles; CAN Katapult and RP2040 continuation remain incomplete.
-- This replaces Mainsail UI files; an upstream Mainsail update can remove the panel.
-- Custom profiles live outside Git. Saving a profile does not flash a board.
+**You are the final hardware check.** Before flashing through the guided profile
+workflow, verify and explicitly confirm the exact board revision, MCU, clock,
+bootloader offset, USB/CAN pin pair and connection against the board documentation.
+A DFU ID alone cannot identify your board. Copy a profile to customize supported
+settings if your hardware differs; saving it does not flash anything.
+
+The catalog provides starting configurations, not a guarantee of hardware testing.
+Confirmation does not bypass incomplete settings or unavailable flashing methods.
+[Current workflow coverage](docs/workflow.md#known-limitations).
+
+The panel replaces Mainsail UI files; an upstream Mainsail update can remove it.
 
 ## Uninstall
 
