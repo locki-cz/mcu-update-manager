@@ -57,14 +57,19 @@ compiled Mainsail panel. Apply updates only while idle.
 
 [181 catalog profiles](docs/hardware.md) | [Request hardware / submit a PR](CONTRIBUTING.md)
 
-**You are the final hardware check.** Before flashing through the guided profile
-workflow, verify and explicitly confirm the exact board revision, MCU, clock,
-bootloader offset, USB/CAN pin pair and connection against the board documentation.
-A DFU ID alone cannot identify your board. Copy a profile to customize supported
-settings if your hardware differs; saving it does not flash anything.
+Profiles are intended to work with the board variants they describe. Many use
+settings from manufacturer documentation, Esoterical guides and EZFlash references;
+each profile links to its sources.
 
-The catalog provides starting configurations, not a guarantee of hardware testing.
-Confirmation does not bypass incomplete settings or unavailable flashing methods.
+**Confirmation is the final sanity check.** Review the board revision, MCU,
+clock, bootloader offset and USB/CAN pins before proceeding. This helps catch
+revision differences and shows what will actually be built and flashed, rather
+than hiding the process behind repeated Next clicks. A DFU ID alone cannot
+identify the board.
+
+As the beta matures, more checks may be automated. For now, this brief review is
+an intentional safeguard. Custom profiles cover supported setting differences;
+confirmation does not bypass missing settings or unfinished flashing methods.
 [Current workflow coverage](docs/workflow.md#known-limitations).
 
 The panel replaces Mainsail UI files; an upstream Mainsail update can remove it.

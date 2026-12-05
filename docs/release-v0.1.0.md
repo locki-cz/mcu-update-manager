@@ -21,10 +21,11 @@ Requires **Mainsail 2.19.0**, Python 3.11+ and standard paths. Installation crea
 backups, checks dependencies and registers backend/catalog Moonraker updates.
 The compiled UI is updated separately; installation does not flash boards.
 
-**Hardware confirmation:** you verify the exact board revision, MCU, clock,
-offsets and USB/CAN pins before confirming a profile-based flash. The 181
-profiles are starting configurations, not a substitute for this human check.
-Confirmation does not bypass missing settings or unfinished flash workflows.
+**Hardware profiles:** intended to work with their specified board variants,
+with many settings sourced from manufacturers, Esoterical and EZFlash references.
+The final confirmation is a sanity check of the revision, MCU, clock, offsets
+and pins, and shows what will actually be flashed. More checks may be automated
+as the beta matures; missing settings or unfinished workflows remain blocked.
 [Current workflow coverage](https://github.com/locki-cz/mcu-update-manager/blob/main/docs/workflow.md#known-limitations).
 
 [Installation / removal](https://github.com/locki-cz/mcu-update-manager/blob/main/docs/installation.md) |
