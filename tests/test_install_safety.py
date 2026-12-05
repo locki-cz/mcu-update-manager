@@ -10,6 +10,16 @@ spec.loader.exec_module(install_safety)
 
 
 class InstallSafetyTest(unittest.TestCase):
+    def test_manager_registration_is_required_and_matches_installation(self):
+        registration = {"type": "git_repo", "channel": "dev", "primary_branch": "main",
+                        "path": "~/mcu-update-manager",
+                        "origin": "https://github.com/locki-cz/mcu-update-manager.git"}
+        install_safety.verify_manager_registration({"update_manager mcu_update_manager": registration})
+        with self.assertRaises(ValueError):
+            install_safety.verify_manager_registration({})
+        with self.assertRaises(ValueError):
+            install_safety.verify_manager_registration({"update_manager mcu_update_manager": {**registration, "path": "~/other"}})
+
     def test_unused_cartographer_does_not_require_installation(self):
         with patch.object(install_safety, "request", side_effect=[
             {"api_version": 1, "mcus": []},

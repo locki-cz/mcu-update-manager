@@ -125,8 +125,26 @@ def report_cartographer():
     print("Cartographer dependencies and update registrations verified; no firmware was flashed.")
 
 
+def verify_manager_registration(config):
+    registration = config.get("update_manager mcu_update_manager")
+    if not isinstance(registration, dict):
+        raise ValueError("MCU Update Manager registration is missing from Moonraker's active configuration")
+    expected = {"type": "git_repo", "channel": "dev", "primary_branch": "main",
+                "origin": "https://github.com/locki-cz/mcu-update-manager.git"}
+    for key, value in expected.items():
+        if registration.get(key) != value:
+            raise ValueError(f"MCU Update Manager registration has unexpected {key}")
+    path = Path(registration.get("path", "")).expanduser().resolve()
+    if path != (Path.home() / "mcu-update-manager").resolve():
+        raise ValueError("MCU Update Manager update path does not match the installation")
+    print("MCU Update Manager: automatically registered with Moonraker Update Manager")
+
+
 def main():
     try:
+        if len(sys.argv) > 1 and sys.argv[1] == "registration":
+            verify_manager_registration(request("/server/config")["config"])
+            return 0
         if len(sys.argv) > 1 and sys.argv[1] == "cartographer":
             report_cartographer()
             return 0

@@ -174,6 +174,7 @@ fi
 if ! grep -Fqx "$INCLUDE" "$MOONRAKER_CONF"; then
     printf '\n%s\n' "$INCLUDE" >> "$MOONRAKER_CONF"
 fi
+echo 'Registering MCU Update Manager for automatic backend and catalog updates...'
 printf '\n[update_manager mcu_update_manager]\ntype: git_repo\nchannel: dev\npath: ~/mcu-update-manager\norigin: https://github.com/locki-cz/mcu-update-manager.git\nprimary_branch: main\nmanaged_services: moonraker\n' >> "$MOONRAKER_CONF"
 if "$new_aldis"; then
     printf '\n[update_manager aldis]\ntype: executable\nchannel: stable\nrepo: mjonuschat/aldis\npath: ~/aldis\nmanaged_services: aldis\n' >> "$MOONRAKER_CONF"
@@ -199,6 +200,7 @@ if not isinstance(result, dict) or "devices" not in result:
     raise SystemExit("MCU API returned an unexpected response")
 print("MCU Update Manager API OK; detected devices:", len(result["devices"]))
 PY
+        python3 "$REPO_DIR/scripts/install_safety.py" registration
         echo 'Waiting for the Aldis agent to connect...'
         for agent_attempt in {1..20}; do
             if python3 "$REPO_DIR/scripts/install_safety.py" require-agent; then
