@@ -24,6 +24,14 @@ class SharedLockContractTests(unittest.TestCase):
 
 @unittest.skipUnless(os.name == "posix", "requires Unix flock")
 class SharedLockTests(unittest.TestCase):
+    def test_fifo_is_rejected_without_blocking(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "aldis.lock")
+            os.mkfifo(path)
+            with self.assertRaisesRegex(RuntimeError, "regular file"):
+                with aldis_operation_lock(path):
+                    self.fail("A FIFO must not be used as a lock")
+
     def test_lock_excludes_other_operations_and_is_released(self):
         with tempfile.TemporaryDirectory() as directory:
             path = str(Path(directory) / "aldis.lock")

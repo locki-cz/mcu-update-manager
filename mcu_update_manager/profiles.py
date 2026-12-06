@@ -96,6 +96,8 @@ def automatic_build_ready(config: dict[str, Any]) -> bool:
         return False
     if config.get("architecture") == "stm32" and not (config.get("bootloader_offset") or config.get("application_start_offset")):
         return False
+    if config.get("architecture") == "rp2040" and not (config.get("bootloader_offset") or config.get("application_start_offset")):
+        return False
     return True
 
 
@@ -108,6 +110,8 @@ def load_profiles(paths: list[str | Path]) -> list[HardwareProfile]:
             continue
 
         for file in sorted(root.rglob("*.yaml")):
+            from .path_safety import contained_path
+            file = contained_path(root, file)
             data = load_simple_yaml(file)
             entries = data.get("profiles", [data])
             for entry in entries:

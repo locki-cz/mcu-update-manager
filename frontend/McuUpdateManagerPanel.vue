@@ -754,7 +754,7 @@
                     </p>
                 </v-col>
             </v-row>
-            <div v-if="status && devices.length" class="px-6 py-3 text-center">
+            <div v-if="status && devices.length && !nativeFirmwareUpdates" class="px-6 py-3 text-center">
                 <v-btn color="primary" text small :disabled="busy || aldisRunning || printerIsPrinting || !aldisUpdateCandidates.length"
                     @click="openUpdateAllDialog"><v-icon left>{{ mdiProgressUpload }}</v-icon>Update all MCU</v-btn>
                 <div v-if="!aldisUpdateCandidates.length" class="text--secondary caption mt-1">
@@ -844,7 +844,7 @@
                     <pre ref="operationLog" class="mcu-update-manager-log-tail" style="white-space: pre-wrap; overflow: auto; max-height: 48vh" @scroll="onOperationLogScroll">{{ operationDialogText || 'Waiting for output...' }}</pre>
                 </v-card-text>
                 <v-divider />
-                <v-card-actions><v-spacer /><v-btn v-if="wizardKatapultFlashed && operationDialogJobId === wizardKatapultJobId && !operationDialogRunning" color="primary" text @click="continueWizardAfterKatapult">Continue setup</v-btn><v-btn text @click="operationDialog = false">{{ operationDialogRunning ? 'Hide' : 'Close' }}</v-btn></v-card-actions>
+                <v-card-actions><v-spacer /><v-btn v-if="operationRecoveryRequired" color="warning" text @click="acknowledgeRecovery">Acknowledge recovery</v-btn><v-btn v-if="wizardKatapultFlashed && operationDialogJobId === wizardKatapultJobId && !operationDialogRunning" color="primary" text @click="continueWizardAfterKatapult">Continue setup</v-btn><v-btn text @click="operationDialog = false">{{ operationDialogRunning ? 'Hide' : 'Close' }}</v-btn></v-card-actions>
             </panel>
         </v-dialog>
         <v-dialog v-model="singleUpdateDialog" persistent max-width="600" scrollable>
@@ -965,11 +965,10 @@
 </template>
 
 <script lang="ts">
-import Vue from 'vue'
 import { Component, Mixins, Watch } from 'vue-property-decorator'
-import BaseMixin from '@/components/mixins/base'
-import Panel from '@/components/ui/Panel.vue'
-import { isRecord } from '@/plugins/helpers'
+import McuFrontendMixin from './McuFrontendMixin'
+import Panel from './McuPanel.vue'
+import { isRecord } from './mcu-helpers'
 import {
     mdiCheck,
     mdiCloseThick,
@@ -1091,7 +1090,6 @@ interface McuUpdateManagerDevice {
     } | null
     detected_chip?: string
     display_id?: string
-    usb_device?: { vid_pid?: string }
     firmware_state?: {
         already_matching?: boolean
         artifact_ready?: boolean
@@ -1125,6 +1123,7 @@ interface McuUpdateManagerDevice {
         vid_pid?: string
     }
     workflow?: {
+        conversion_id?: string
         message?: string
         status?: string
         type?: string
@@ -1293,7 +1292,7 @@ interface McuUpdateManagerOperationStatus {
 @Component({
     components: { Panel },
 })
-export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
+export default class McuUpdateManagerPanel extends Mixins(McuFrontendMixin) {
     mdiCheck = mdiCheck
     mdiCloseThick = mdiCloseThick
     mdiProgressUpload = mdiProgressUpload
@@ -1330,6 +1329,8 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
     operationDialogFlashLog = ''
     operationDialogKind = ''
     operationDialogJobId = ''
+    operationRecoveryRequired = false
+    recoveryJobId = ''
     operationLogFollow = true
     confirmationDialog = false
     confirmationMessage = ''
@@ -1586,7 +1587,12 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
     }
 
     get devices(): McuUpdateManagerDevice[] {
-        return this.status?.devices ?? []
+        const devices = this.status?.devices ?? []
+        if (!this.nativeFirmwareUpdates || this.advancedMode) return devices
+        return devices.filter(device => {
+            const state = this.aldisDevice(device)?.state
+            return !device.config_source || !['current', 'update_available'].includes(state || '')
+        })
     }
 
     confirmAction(message: string): Promise<boolean> {
@@ -1602,6 +1608,20 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
         this.confirmationResolver = null
         this.confirmationDialog = false
         if (resolve) resolve(confirmed)
+    }
+
+    async acknowledgeRecovery() {
+        if (!await this.confirmAction('Confirm that you inspected and recovered the interrupted device. This cancels the old job; it does not retry flashing.')) return
+        try {
+            await this.fetchApi('/machine/mcu-update-manager/acknowledge_recovery', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ job_id: this.recoveryJobId, device_checked: true }),
+            })
+            this.operationRecoveryRequired = false
+            await this.refreshOperation()
+        } catch (error) {
+            this.operationDialogError = this.formatError(error)
+        }
     }
 
     get operationDialogText(): string {
@@ -1982,7 +2002,7 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
             document.execCommand('copy')
             textarea.remove()
         }
-        this.$toast.success(this.$t('Machine.McuUpdateManagerPanel.ConfigCopied').toString())
+        this.mcuToast('success', this.$t('Machine.McuUpdateManagerPanel.ConfigCopied').toString())
     }
 
     async downloadDeviceLog(device: McuUpdateManagerDevice) {
@@ -2673,8 +2693,9 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
     }
 
     async flashCartographerUsbToCanFirmware(device: McuUpdateManagerDevice) {
+        if (!device.workflow?.conversion_id || !device.canbus_uuid) return
         const confirmed = await this.confirmAction(
-            this.$t('Machine.McuUpdateManagerPanel.CartographerFlashCanAfterReconnectQuestion', {
+            'Confirm this is the probe you physically reconnected. A new CAN UUID alone cannot identify a Cartographer.\n\n' + this.$t('Machine.McuUpdateManagerPanel.CartographerFlashCanAfterReconnectQuestion', {
                 uuid: device.canbus_uuid,
                 version: this.selectedCartographerVersion(device),
             }).toString()
@@ -2683,6 +2704,7 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
 
         await this.runRequest('cartographer_usb_to_can', device, {
             phase: 'flash_can',
+            conversion_id: device.workflow.conversion_id,
             canbus_uuid: device.canbus_uuid,
             firmware_version: this.selectedCartographerVersion(device),
             flavour: this.selectedCartographerFlavour(device),
@@ -2720,6 +2742,10 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
 
     async flashCartographerDfu(device: McuUpdateManagerDevice, targetProtocol: 'USB' | 'CAN') {
         const version = this.cartographerDfuVersion(device, targetProtocol)
+        if (!version || !['v3', 'v4'].includes(device.vendor_firmware?.probe_version || '')) {
+            this.errorMessage = 'Select the exact Cartographer revision and firmware before flashing.'
+            return
+        }
         const confirmed = await this.confirmAction(
             this.$t('Machine.McuUpdateManagerPanel.CartographerDfuQuestion', {
                 target: targetProtocol,
@@ -2731,7 +2757,7 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
         await this.runRequest('cartographer_dfu_flash', device, {
             firmware_version: version,
             target_protocol: targetProtocol,
-            probe_version: device.vendor_firmware?.probe_version ?? 'v4',
+            probe_version: device.vendor_firmware?.probe_version,
             flavour: 'full',
         })
     }
@@ -2769,14 +2795,14 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
 
     async refreshAldisStatus() {
         try {
-            const extensions = await Vue.$socket.emitAndWait('server.extensions.list')
+            const extensions = await this.mcuListAgents()
             if (!extensions.agents.some((agent) => agent.name === 'aldis')) {
                 this.aldisMessage = 'Aldis agent is not connected.'
                 this.aldisBlocker = this.aldisMessage
                 if (this.aldisRunning) this.aldisTimer = window.setTimeout(() => this.refreshAldisStatus(), 5000)
                 return
             }
-            const result = await Vue.$socket.emitAndWait('server.extensions.request', {
+            const result = await this.mcuAgentRequest({
                 agent: 'aldis', method: 'status', arguments: null,
             }) as { api_version?: number; host?: { software_version?: string }; mcus?: Array<{ name: string; state: string; message?: string; actions?: string[] }>; blocker?: { message?: string } | null; run?: { state?: string; messages?: Array<{ message?: string; mcu?: string | null }>; result?: { outcome?: string } | null } | null }
             if (result.api_version !== 1 || !Array.isArray(result.mcus)) {
@@ -2900,7 +2926,7 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
         this.aldisRunMessages = []
         this.openOperationDialog(names.join(', '), 'aldis')
         try {
-            await Vue.$socket.emitAndWait('server.extensions.request', {
+            await this.mcuAgentRequest({
                 agent: 'aldis', method: 'update', arguments: { mcus: names },
             })
             await this.refreshAldisStatus()
@@ -2961,7 +2987,7 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
         this.aldisRunMessages = []
         this.openOperationDialog(mcu.name, 'aldis')
         try {
-            await Vue.$socket.emitAndWait('server.extensions.request', {
+            await this.mcuAgentRequest({
                 agent: 'aldis', method: 'update', arguments: this.singleUpdateKind === 'downgrade' ? { mcus: [mcu.name], allow_downgrade: true } : { mcus: [mcu.name] },
             })
             await this.refreshAldisStatus()
@@ -3048,8 +3074,8 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
                 return
             }
 
-            this.$toast.success(
-                this.$t('Machine.McuUpdateManagerPanel.FirmwareVersionSwitched', { version: label }).toString()
+            this.mcuToast('success',
+                this.$t('Machine.McuUpdateManagerPanel.FirmwareVersionSwitched', { version: escapeToast(label) }).toString()
             )
             await this.refresh()
         } catch (error) {
@@ -3103,15 +3129,20 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
                 headers: { 'Content-Type': 'application/json' },
                 method: 'POST',
             })
+            if (result.status === 'cancelled') {
+                this.operationDialogRunning = false
+                this.operationDialog = false
+                return
+            }
             if (result.job_id) {
                 backgroundJobStarted = true
                 if (action === 'dfu_flash' && extra.firmware_kind === 'katapult' && this.wizardProfileId === extra.profile_id) this.wizardKatapultJobId = result.job_id
                 if (showDialog) this.operationDialogJobId = result.job_id
                 this.startProgressRefresh()
-                this.$toast.info(
+                this.mcuToast('info',
                     this.$t('Machine.McuUpdateManagerPanel.ActionStarted', {
                         action: this.$t(`Machine.McuUpdateManagerPanel.${this.actionKey(action)}`),
-                        name: device.name || device.id,
+                        name: escapeToast(device.name || device.id),
                     }).toString()
                 )
                 await this.refreshOperation()
@@ -3129,12 +3160,12 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
                 )
             }
             if (action === 'cartographer_usb_to_can' && result.status === 'awaiting_can_reconnect') {
-                this.$toast.info(this.$t('Machine.McuUpdateManagerPanel.CartographerReconnectCan').toString())
+                this.mcuToast('info', this.$t('Machine.McuUpdateManagerPanel.CartographerReconnectCan').toString())
             } else {
-                this.$toast.success(
+                this.mcuToast('success',
                     this.$t('Machine.McuUpdateManagerPanel.ActionStarted', {
                         action: this.$t(`Machine.McuUpdateManagerPanel.${this.actionKey(action)}`),
-                        name: device.name || device.id,
+                        name: escapeToast(device.name || device.id),
                     }).toString()
                 )
             }
@@ -3178,6 +3209,8 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
                 '/machine/mcu-update-manager/operation'
             )
             const job = snapshot.job
+            this.operationRecoveryRequired = job?.status === 'interrupted'
+            this.recoveryJobId = this.operationRecoveryRequired ? (job?.job_id || '') : ''
             const active = ['queued', 'running'].includes(job?.status ?? '')
             if (job?.job_id && job.job_id === this.wizardKatapultJobId && job.action === 'dfu_flash' && job.status === 'ok' && !this.wizardKatapultFlashed) {
                 this.wizardKatapultFlashed = true
@@ -3226,15 +3259,15 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
                 this.busyAction = ''
                 this.stopProgressRefresh()
                 if (job.action === 'switch_firmware_ref') {
-                    this.$socket.emit('machine.update.status', { refresh: true }, { action: 'server/updateManager/onUpdateStatus', loading: 'loadingBtnSyncUpdateManager' })
+                    await this.mcuRefreshSoftwareVersions()
                 }
                 if (!this.refreshPromise) await this.refresh()
                 if (job.status === 'failed' || job.status === 'interrupted' || job.status === 'blocked') {
                     this.errorMessage = job.error || this.$t('Machine.McuUpdateManagerPanel.RequestFailed').toString()
                 } else if (isRecord(job.result) && typeof job.result.detected_serial === 'string') {
-                    this.$toast.success(
+                    this.mcuToast('success',
                         this.$t('Machine.McuUpdateManagerPanel.UsbSerialDetected', {
-                            serial: job.result.detected_serial,
+                            serial: escapeToast(job.result.detected_serial),
                         }).toString()
                     )
                 }
@@ -3271,7 +3304,14 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
     }
 
     async fetchApi<T>(path: string, init?: RequestInit): Promise<T> {
-        const response = await fetch(`${this.apiUrl}${path}`, init)
+        if (init?.method?.toUpperCase() === 'POST') {
+            const protocol = await this.fetchApi<{ api_version?: number }>('/machine/mcu-update-manager/protocol')
+            if (protocol.api_version !== 2) throw new Error('Install matching mcu-update-manager UI and backend before making changes.')
+            const body: unknown = JSON.parse(String(init.body || '{}'))
+            if (!isRecord(body)) throw new Error('Invalid MCU request body.')
+            init = { ...init, body: JSON.stringify({ ...body, protocol_version: 2 }) }
+        }
+        const response = await this.mcuFetch(path, init)
         const text = await response.text()
         let payload: unknown
         try {
@@ -3287,7 +3327,18 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
             throw new McuUpdateManagerApiError(String(detail), response.status)
         }
 
-        return (isRecord(payload) && 'result' in payload ? payload.result : payload) as T
+        const result = isRecord(payload) && 'result' in payload ? payload.result : payload
+        if (init?.method?.toUpperCase() === 'POST' && isRecord(result) && result.status === 'confirmation_required') {
+            if (typeof result.confirmation_token !== 'string' || typeof result.summary !== 'string') {
+                throw new Error('Backend returned an invalid flash confirmation plan.')
+            }
+            const body: unknown = JSON.parse(String(init.body || '{}'))
+            if (!isRecord(body)) throw new Error('Invalid MCU request body.')
+            if (body.confirmation_token) throw new Error('Backend did not accept the confirmed flash plan.')
+            if (!await this.confirmAction(result.summary)) return { status: 'cancelled' } as T
+            return await this.fetchApi<T>(path, { ...init, body: JSON.stringify({ ...body, confirmation_token: result.confirmation_token }) })
+        }
+        return result as T
     }
 
     formatError(error: unknown): string {
@@ -3318,6 +3369,11 @@ export default class McuUpdateManagerPanel extends Mixins(BaseMixin) {
 
 function busyKey(value: string, deviceId: string, action: string): boolean {
     return value === `${deviceId}:${action}`
+}
+
+function escapeToast(value: string): string {
+    const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
+    return value.replace(/[&<>"']/g, (character) => entities[character])
 }
 </script>
 

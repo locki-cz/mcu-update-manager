@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 import json
 
-from .cartographer import inspect_cartographer_device, read_usb_to_can_state
+from .cartographer import inspect_cartographer_device, read_usb_to_can_state, conversion_candidate
 from .devices import devices_by_id, load_devices
 from .discovery import DiscoverOptions, discover
 from .dfu_flash import profile_catalog
@@ -153,7 +153,8 @@ def recovery_state(device: dict[str, Any]) -> dict[str, Any]:
 
 
 def artifact_history_for_device(*, device_id: str, build_root: str) -> list[dict[str, Any]]:
-    root = Path(build_root).expanduser() / device_id
+    from .path_safety import device_directory, contained_path
+    root = device_directory(build_root, device_id)
     entries: list[dict[str, Any]] = []
     if root.exists():
         manifests = sorted(
@@ -161,6 +162,10 @@ def artifact_history_for_device(*, device_id: str, build_root: str) -> list[dict
             key=lambda path: path.stat().st_mtime, reverse=True,
         )
         for path in manifests:
+            try:
+                path = contained_path(root, path)
+            except ValueError:
+                continue
             artifact = read_artifact_manifest(path)
             entries.append(
                 {
@@ -174,7 +179,7 @@ def artifact_history_for_device(*, device_id: str, build_root: str) -> list[dict
         last_good = root / "last-good-artifact.json"
         if last_good.exists():
             try:
-                data = json.loads(last_good.read_text(encoding="utf-8"))
+                data = json.loads(contained_path(root, last_good).read_text(encoding="utf-8"))
                 artifact = data.get("artifact") or {}
                 manifest_path = Path(str(data.get("manifest") or "")).expanduser()
                 restore_ref = manifest_path.parent.name if manifest_path.name == "artifact.json" else None
@@ -191,7 +196,7 @@ def artifact_history_for_device(*, device_id: str, build_root: str) -> list[dict
                     {
                         "kind": "last_good",
                         "ref": restore_ref or "last_good",
-                        "label": "Last successfully flashed firmware",
+                        "label": "Previously flashed firmware (not full-image verified)",
                         "path": artifact.get("path"),
                         "size": artifact.get("size"),
                         "sha256": artifact.get("sha256"),
@@ -347,23 +352,8 @@ def firmware_state(device: dict[str, Any], artifact: dict[str, Any] | None) -> d
 
 
 def reconcile_last_operation(operation: dict[str, Any] | None, state: dict[str, Any] | None) -> dict[str, Any] | None:
-    if not operation or operation.get("status") != "failed" or not (state or {}).get("already_matching"):
-        return operation
-
-    error = str(operation.get("error") or "").lower()
-    failed_step_ids = {
-        str(step.get("id"))
-        for step in operation.get("steps", [])
-        if isinstance(step, dict) and step.get("status") == "failed"
-    }
-    if "canbus_query.py" not in error and "verify_klipper" not in failed_step_ids:
-        return operation
-
-    reconciled = dict(operation)
-    reconciled["status"] = "ok"
-    reconciled["error"] = None
-    reconciled["reconciled"] = "runtime_version_matches_artifact_after_verify_failure"
-    return reconciled
+    # A version string cannot prove the identity or settings of the running image.
+    return operation
 
 
 def append_pending_usb_to_can_device(
@@ -382,7 +372,7 @@ def append_pending_usb_to_can_device(
     if any(str(device.get("id")) == "cartographer_usb_to_can_pending" for device in devices):
         return
 
-    uuid = first_unassigned_katapult_uuid(discovery)
+    uuid = conversion_candidate(state, discovery.get("can_nodes", []))
     device = {
         "id": "cartographer_usb_to_can_pending",
         "mcu_section": None,
@@ -391,7 +381,7 @@ def append_pending_usb_to_can_device(
         "serial": state.get("usb_serial"),
         "canbus_uuid": uuid,
         "can_interface": state.get("can_interface") or discovery.get("discovery", {}).get("can_interface") or "can0",
-        "detected_chip": "stm32g431xx",
+        "detected_chip": None,
         "firmware_version": None,
         "referenced_pins": [],
         "runtime_app": "Katapult" if uuid else "Awaiting CAN reconnect",
@@ -400,14 +390,16 @@ def append_pending_usb_to_can_device(
         "can_node": {"uuid": uuid, "application": "Katapult", "interface": state.get("can_interface") or "can0"} if uuid else None,
         "discovery_source": "workflow_state",
         "workflow": {
+            "conversion_id": state["conversion_id"],
+            "probe_version": "v4",
             "type": "cartographer_usb_to_can",
             "status": "can_uuid_detected" if uuid else "awaiting_can_reconnect",
             "message": state.get("message"),
             "updated_at": state.get("updated_at"),
         },
         "likely_profiles": [],
-        "confirmation_status": "confirmed",
-        "confirmed_profile": "cartographer_can",
+        "confirmation_status": "needs_confirmation",
+        "confirmed_profile": None,
     }
     vendor = inspect_cartographer_device(
         device,
@@ -419,20 +411,6 @@ def append_pending_usb_to_can_device(
     devices.append(device)
 
 
-def first_unassigned_katapult_uuid(discovery: dict[str, Any]) -> str | None:
-    configured = {
-        str(device.get("canbus_uuid") or "").lower()
-        for device in discovery.get("devices", [])
-        if device.get("canbus_uuid") and device.get("discovery_source") != "can_query_unconfigured"
-    }
-    for node in discovery.get("can_nodes", []):
-        uuid = str(node.get("uuid") or "").lower()
-        app = str(node.get("application") or "").lower()
-        if uuid and uuid not in configured and app in {"katapult", "canboot"}:
-            return uuid
-    return None
-
-
 def latest_artifact_for_device(
     *,
     device_id: str,
@@ -440,28 +418,37 @@ def latest_artifact_for_device(
     build_root: str,
     artifact_root: str,
 ) -> dict[str, Any] | None:
+    from .path_safety import device_directory, contained_path
+    root = device_directory(build_root, device_id)
     candidates = [
-        Path(build_root).expanduser() / device_id / sanitize_path_part(firmware_ref) / "artifact.json",
-        Path(build_root).expanduser() / device_id / "current" / "artifact.json",
+        root / sanitize_path_part(firmware_ref) / "artifact.json",
+        root / "current" / "artifact.json",
     ]
 
     manifests = [path for path in candidates if path.exists()]
     if not manifests:
         manifests = sorted(
-            (Path(build_root).expanduser() / device_id).glob("*/artifact.json"),
+            root.glob("*/artifact.json"),
             key=lambda path: path.stat().st_mtime,
             reverse=True,
         )
 
-    if manifests:
-        return read_artifact_manifest(manifests[0])
+    for path in manifests:
+        try:
+            return read_artifact_manifest(contained_path(root, path))
+        except ValueError:
+            continue
 
     artifact_dir = Path(artifact_root).expanduser()
-    artifacts = sorted(
-        artifact_dir.glob(f"{device_id}-*.bin"),
-        key=lambda path: path.stat().st_mtime,
-        reverse=True,
-    )
+    artifacts = []
+    for candidate in artifact_dir.glob(f"{device_id}-*.bin"):
+        try:
+            safe = contained_path(artifact_dir, candidate)
+            if safe.is_file():
+                artifacts.append(safe)
+        except ValueError:
+            continue
+    artifacts.sort(key=lambda path: path.stat().st_mtime, reverse=True)
     if artifacts:
         artifact = artifacts[0]
         return {
@@ -474,7 +461,8 @@ def latest_artifact_for_device(
 
 
 def latest_operation_for_device(*, device_id: str, build_root: str) -> dict[str, Any] | None:
-    root = Path(build_root).expanduser() / device_id
+    from .path_safety import device_directory, contained_path
+    root = device_directory(build_root, device_id)
     candidates = [
         root / "current" / "build-result.json",
         root / "current" / "flash-result.json",
@@ -487,8 +475,16 @@ def latest_operation_for_device(*, device_id: str, build_root: str) -> dict[str,
         candidates.extend(root.glob("**/dfu-flash-result.json"))
         candidates.extend(root.glob("**/switch-result.json"))
 
+    safe_candidates = set()
+    for candidate in candidates:
+        try:
+            path = contained_path(root, candidate)
+            if path.is_file():
+                safe_candidates.add(path)
+        except ValueError:
+            continue
     existing = sorted(
-        {path.resolve() for path in candidates if path.exists()},
+        safe_candidates,
         key=lambda path: path.stat().st_mtime,
         reverse=True,
     )
@@ -531,7 +527,12 @@ def latest_operation_for_device(*, device_id: str, build_root: str) -> dict[str,
         "printer_cfg_snippet": operation.get("printer_cfg_snippet") or data.get("printer_cfg_snippet"),
     }
     if log_path:
-        result["log_tail"] = read_log_tail(Path(str(log_path)).expanduser())
+        try:
+            safe_log = contained_path(root, Path(str(log_path)).expanduser())
+            result["log_tail"] = read_log_tail(safe_log)
+        except ValueError:
+            result["log"] = None
+            result["log_tail"] = "Log path is outside the device workspace; access refused."
     return result
 
 
@@ -571,4 +572,5 @@ def read_artifact_manifest(path: Path) -> dict[str, Any]:
 
 
 def sanitize_path_part(value: str) -> str:
-    return "".join(char if char.isalnum() or char in ("-", "_", ".") else "_" for char in value)
+    from .prepare_build import sanitize_path_part as safe_part
+    return safe_part(value)

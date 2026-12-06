@@ -5,7 +5,7 @@ from typing import Any
 import json
 import hashlib
 
-from .devices import devices_by_id, load_devices
+from .devices import devices_by_id, load_devices, require_live_identity
 from .firmware_source import inspect_firmware_sources
 from .profiles import HardwareProfile, automatic_build_ready, load_profiles
 
@@ -28,6 +28,7 @@ def create_build_plan(
     confirmed = devices_by_id(load_devices(devices_path)).get(device_id)
     if not confirmed:
         raise ValueError(f"Device is not confirmed in {devices_path}: {device_id}")
+    require_live_identity(discovered[device_id], confirmed)
 
     profile_id = confirmed.get("confirmed_profile")
     profiles = {profile.id: profile for profile in load_profiles(profile_paths)}
@@ -63,7 +64,7 @@ def create_build_plan(
         or rendered_build.get("build_config_name")
         or device_id
     )
-    artifact_name = f"{device_id}-{profile_id}-{firmware_ref}.bin".replace("/", "_")
+    artifact_name = sanitize_path_part(f"{device_id}-{profile_id}-{firmware_ref}.bin")
     return {
         "action": "build_plan",
         "device": {

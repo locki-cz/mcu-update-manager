@@ -42,4 +42,4 @@ class OperationCacheTests(unittest.TestCase):
             self.assertIsNotNone(interrupted)
             self.assertEqual(interrupted["status"], "interrupted")
             self.assertTrue(interrupted["completed_at"])
-            self.assertIn("Moonraker restarted", interrupted["error"])
+            self.assertIn("executor stopped unexpectedly", interrupted["error"])

@@ -72,7 +72,7 @@ def mark_interrupted(path: str | Path) -> dict[str, Any] | None:
         path,
         operation,
         status="interrupted",
-        error="Moonraker restarted while this operation was running. Check the device state and retry safely.",
+        error="The operation executor stopped unexpectedly. Inspect and recover the physical device, then acknowledge recovery before preparing a new flash plan.",
     )
 
 

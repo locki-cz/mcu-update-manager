@@ -74,7 +74,7 @@ revision, processor, pins and offsets before confirming. Vendor firmware is sepa
 | BigTreeTech | BigTreeTech SKR Pico | Incomplete / review required | Not offered |
 | BigTreeTech | BigTreeTech SKR Pico | Incomplete / review required | Not offered |
 | BigTreeTech | BigTreeTech SKR Pico USB | Incomplete / review required | Not offered |
-| BigTreeTech | BigTreeTech SKR Pico USB-CAN bridge | Complete | Katapult (usb) |
+| BigTreeTech | BigTreeTech SKR Pico USB-CAN bridge | Incomplete / review required | Klipper (usb_to_canbus_bridge) |
 | BigTreeTech | BigTreeTech SKR V1.4 | Incomplete / review required | Not offered |
 | BigTreeTech | BigTreeTech SKR-3 | Incomplete / review required | Not offered |
 | BigTreeTech | BigTreeTech SKR-3 EZ | Incomplete / review required | Not offered |
@@ -107,9 +107,9 @@ revision, processor, pins and offsets before confirming. Vendor firmware is sepa
 | FYSETC | FYSETC Cheetah V2.0 | Incomplete / review required | Not offered |
 | FYSETC | FYSETC Cheetah V3.0 | Incomplete / review required | Not offered |
 | FYSETC | FYSETC E4 | Incomplete / review required | Not offered |
-| FYSETC | FYSETC ERB V1.0 USB | Complete | Klipper (usb) |
+| FYSETC | FYSETC ERB V1.0 USB | Incomplete / review required | Not offered |
 | FYSETC | FYSETC ERB V2.0 CAN | Incomplete / review required | Not offered |
-| FYSETC | FYSETC ERB V2.0 USB | Complete | Katapult (usb) |
+| FYSETC | FYSETC ERB V2.0 USB | Incomplete / review required | Not offered |
 | FYSETC | FYSETC F6 V1.3 | Incomplete / review required | Not offered |
 | FYSETC | FYSETC H36 Combo | Incomplete / review required | Not offered |
 | FYSETC | FYSETC H36 Combo V2 | Incomplete / review required | Not offered |
@@ -174,9 +174,9 @@ revision, processor, pins and offsets before confirming. Vendor firmware is sepa
 | Mellow | Mellow Fly-E3 V2 USB-CAN bridge | Complete | Not offered |
 | Mellow | Mellow Fly-Gemini V2 USB | Incomplete / review required | Not offered |
 | Mellow | Mellow Fly-Gemini V3 USB | Incomplete / review required | Not offered |
-| Mellow | Mellow Fly-SB2040 V1 CAN | Complete | Katapult (canbus) |
-| Mellow | Mellow Fly-SB2040 V2 CAN | Complete | Katapult (canbus) |
-| Mellow | Mellow Fly-SB2040 V2 USB | Complete | Katapult (usb) |
+| Mellow | Mellow Fly-SB2040 V1 CAN | Incomplete / review required | Klipper (canbus) |
+| Mellow | Mellow Fly-SB2040 V2 CAN | Incomplete / review required | Klipper (canbus) |
+| Mellow | Mellow Fly-SB2040 V2 USB | Incomplete / review required | Klipper (usb) |
 | Mellow | Mellow Fly-SHT36 CAN | Complete | Katapult (canbus) |
 | Mellow | Mellow Fly-SHT36 V2 CAN GD32F103 | Incomplete / review required | Katapult (canbus) |
 | Mellow | Mellow Fly-SHT36 V2 CAN STM32/APM32F072 | Complete | Katapult (canbus) |

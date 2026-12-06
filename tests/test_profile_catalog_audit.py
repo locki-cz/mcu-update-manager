@@ -125,13 +125,13 @@ class ProfileCatalogAuditTest(unittest.TestCase):
                         self.assertNotIn("CONFIG_FLASH_APPLICATION_ADDRESS=", config)
                         if profile.bootloader.get("architecture") == "stm32":
                             self.assertIn("CONFIG_STM32_APP_START_", config)
-        self.assertEqual(ready, 46)
+        self.assertEqual(ready, 44)
 
     def test_catalog_exposes_incomplete_templates_without_offering_dfu_for_sdcard(self) -> None:
         with TemporaryDirectory() as temp:
             catalog = profile_catalog([CATALOG], temp)
         self.assertEqual(len(catalog), 181)
-        self.assertEqual(sum(bool(item["supports_klipper"]) for item in catalog), 46)
+        self.assertEqual(sum(bool(item["supports_klipper"]) for item in catalog), 44)
         self.assertEqual(sum(bool(item["custom_template"]) for item in catalog), 69)
         sdcard = next(item for item in catalog if item["id"] == "mellow_fly_super8_can")
         self.assertFalse(sdcard["supports_dfu"])

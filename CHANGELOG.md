@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.1.1 Beta - 2026-12-06
+
+- Reviewed all 34 external audit findings and added fixes, safeguards and regression tests. This is not a security certification; hardware/systemd validation remains pending. See [audit follow-up](docs/audit-follow-up.md).
+- Added protocol-v2 compatibility checks, single-use server-bound flash confirmations and a supervised worker independent of Moonraker restarts.
+- Hardened physical device selection, firmware address/hash checks, build isolation, profile validation and installation rollback.
+- Fluidd v1.38.1 beta integration, using the shared wizard with an authenticated active-printer socket adapter. **Real-printer testing is still required.**
+- Keep native Fluidd Aldis updates; reset our panel on disconnect/printer changes and block actions during native updates.
+- Frontend selection in the fresh installer, checked local bundle identity/protocol, and Fluidd UI restore support.
+- Reproducible preparation/package scripts; no vendored Fluidd source tree.
+- Install the matching backend and frontend together. Old protocol-v1 frontend bundles cannot flash with this backend. Updating only the backend through Moonraker does not install the new UI or worker service; existing installations need a reviewed migration.
+
 ## v0.1.0 Beta - 2026-12-05
 
 Fresh-install naming: mcu-update-manager in the panel, software updates, user

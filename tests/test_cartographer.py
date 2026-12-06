@@ -97,9 +97,9 @@ def test_cartographer_usb_flash_plan_uses_usb_bootloader_flow(tmp_path: Path) ->
     )
 
     command = plan["steps"][1]["command"]
-    assert command[:2] == ["bash", "-lc"]
-    assert "enter_bootloader" in command[2]
-    assert "CartographerV4_6.2.0_USB_full_8kib_offset.bin" in command[2]
+    assert Path(command[1]).name == "cartographer_usb.py"
+    assert "--serial" in command and "--chip" in command
+    assert Path(command[command.index("--firmware") + 1]).name == "CartographerV4_6.2.0_USB_full_8kib_offset.bin"
 
 
 def test_cartographer_can_to_usb_plan_flashes_usb_firmware_over_can(tmp_path: Path) -> None:

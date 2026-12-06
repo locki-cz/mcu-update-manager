@@ -2,19 +2,22 @@
 
 ![mcu-update-manager](docs/project-banner.png)
 
-Discover and update **Klipper / Kalico** MCU firmware from Mainsail.
+Discover and update **Klipper / Kalico** MCU firmware from Mainsail or Fluidd.
 USB, CAN, custom profiles, guided setup and Cartographer support.
 
 **Aldis** is the printer-side updater. For supported running MCUs, it reads their
 embedded build configuration, builds matching firmware from the host source and
 flashes it over USB/CAN, managing the Klipper service during the update.
 
-**mcu-update-manager** is the Mainsail GUI with a Moonraker backend. It adds
+**mcu-update-manager** is a web GUI with a shared Moonraker backend. It adds
 device discovery, hardware profiles and a flashing wizard for supported
 DFU/BOOTSEL devices and Katapult setup, including reconnection instructions.
 
 **Beta: testing and feedback welcome.** Verify board settings before flashing.
 Keep backups and a recovery method ready.
+
+**v0.1.1:** code reviewed against all 34 external audit findings. Fluidd support
+has been added and **needs real-printer testing**. [Changes](CHANGELOG.md).
 
 ## Quick start
 
@@ -24,12 +27,19 @@ Run over SSH on an **idle printer**, as your normal user:
 cd ~ && git clone https://github.com/locki-cz/mcu-update-manager.git && bash ./mcu-update-manager/install.sh
 ```
 
-Requires **Mainsail 2.19.0**, Python 3.11+ and standard Klipper/Moonraker paths.
+Requires **Mainsail 2.19.0 or Fluidd 1.38.1**, Python 3.11+ and standard
+Klipper/Moonraker paths. The installer detects the frontend. If both are present,
+run with `MCU_FRONTEND=mainsail` or `MCU_FRONTEND=fluidd`.
 The installer checks Aldis, installs it if absent, checks used Cartographer
 dependencies, creates backups and registers Moonraker updates. It does not flash
 firmware. This beta targets [fresh installations](docs/installation.md).
 
 Refresh with **Ctrl+F5**, then open **Machine > mcu-update-manager**.
+In Fluidd, open **Settings > MCU Update Manager**.
+
+Existing installations: this revision requires the matching protocol-v2 UI,
+backend and worker service. Do not update only the backend; see the
+[compatibility warning](docs/releases/v0.1.1.md#installation-and-compatibility).
 
 ![MCU panel](docs/mcu-update-manager.png)
 
@@ -72,7 +82,7 @@ an intentional safeguard. Custom profiles cover supported setting differences;
 confirmation does not bypass missing settings or unfinished flashing methods.
 [Current workflow coverage](docs/workflow.md#known-limitations).
 
-The panel replaces Mainsail UI files; an upstream Mainsail update can remove it.
+The panel replaces the selected frontend's UI files; an upstream UI update can remove it.
 
 ## Uninstall
 
@@ -81,11 +91,12 @@ bash ~/mcu-update-manager/uninstall.sh            # preview
 bash ~/mcu-update-manager/uninstall.sh --execute  # remove our backend integration
 ```
 
-Dependencies and user data remain. Restore the pre-install Mainsail backup
-separately to remove the compiled panel. [Full instructions](docs/installation.md#removal).
+Dependencies and user data remain. Owned UI files are restored from the verified
+installation receipt. Fluidd users pass `--frontend-dir ~/fluidd`.
+[Full instructions](docs/installation.md#removal).
 
 ## Thanks
 
-Built on Mainsail, Moonraker, Klipper, Kalico, Aldis, Katapult, Cartographer,
+Built on Mainsail, Fluidd, Moonraker, Klipper, Kalico, Aldis, Katapult, Cartographer,
 Esoterical, Klipper-EZFlash and hardware contributors.
 [Credits and sources](docs/credits.md) | [GPL-3.0](LICENSE) | [Changelog](CHANGELOG.md)

@@ -116,6 +116,10 @@ def main() -> None:
     flash_firmware_parser.add_argument("--artifact-manifest")
     flash_firmware_parser.add_argument("--moonraker-url", default="http://127.0.0.1:7125")
     flash_firmware_parser.add_argument("--execute", action="store_true")
+    flash_firmware_parser.add_argument("--build-root", default="builds")
+    flash_firmware_parser.add_argument("--artifact-root", default="artifacts")
+    flash_firmware_parser.add_argument("--klipper-path", default="~/klipper")
+    flash_firmware_parser.add_argument("--kalico-path", default="~/kalico")
 
     cartographer_flash_parser = subparsers.add_parser("cartographer-flash", help="Flash Cartographer vendor firmware")
     cartographer_flash_parser.add_argument("--device", required=True)
@@ -154,6 +158,8 @@ def main() -> None:
     cartographer_switch_parser.add_argument("--firmware-version")
     cartographer_switch_parser.add_argument("--flavour", default="full", choices=["full", "lite"])
     cartographer_switch_parser.add_argument("--phase", default="deploy_katapult", choices=["deploy_katapult", "flash_can"])
+    cartographer_switch_parser.add_argument("--conversion-id")
+    cartographer_switch_parser.add_argument("--build-root", default="builds")
     cartographer_switch_parser.add_argument("--device-serial")
     cartographer_switch_parser.add_argument("--device-id", default="cartographer_usb")
     cartographer_switch_parser.add_argument("--canbus-uuid")
@@ -164,7 +170,7 @@ def main() -> None:
     cartographer_dfu_parser.add_argument("--cartographer-firmware-path", default="~/cartographer_firmware")
     cartographer_dfu_parser.add_argument("--firmware-version", required=True)
     cartographer_dfu_parser.add_argument("--target-protocol", required=True, choices=["USB", "CAN", "usb", "can"])
-    cartographer_dfu_parser.add_argument("--probe-version", default="v4", choices=["v3", "v4"])
+    cartographer_dfu_parser.add_argument("--probe-version", required=True, choices=["v3", "v4"])
     cartographer_dfu_parser.add_argument("--flavour", default="full", choices=["full", "lite"])
     cartographer_dfu_parser.add_argument("--can-bitrate", default="1000000")
     cartographer_dfu_parser.add_argument("--dfu-vid-pid", default="0483:df11")
@@ -323,6 +329,10 @@ def main() -> None:
             artifact_manifest=args.artifact_manifest,
             execute=args.execute,
             moonraker_url=args.moonraker_url,
+            build_root=args.build_root,
+            artifact_root=args.artifact_root,
+            klipper_path=args.klipper_path,
+            kalico_path=args.kalico_path,
         )
         print(json.dumps(result, indent=2, sort_keys=True))
 
@@ -370,6 +380,8 @@ def main() -> None:
             firmware_version=args.firmware_version,
             flavour=args.flavour,
             phase=args.phase,
+            conversion_id=args.conversion_id,
+            build_root=args.build_root,
             device_serial=args.device_serial,
             device_id=args.device_id,
             canbus_uuid=args.canbus_uuid,

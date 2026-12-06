@@ -11,6 +11,24 @@ from mcu_update_manager.build_firmware import prepare_selected_source
 
 
 class FirmwareSourceTest(unittest.TestCase):
+    def test_moving_tag_cannot_change_reviewed_checkout(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            repo = init_repo(Path(directory))
+            selected = git(repo, "rev-parse", "HEAD")
+            git(repo, "tag", "selected")
+            (repo / "file.txt").write_text("second\n", encoding="utf-8")
+            git(repo, "commit", "-am", "second")
+            def service(action):
+                if action == "stop":
+                    git(repo, "tag", "-f", "selected", "HEAD")
+            with patch("mcu_update_manager.firmware_source.verify_host_preflight"), \
+                 patch("mcu_update_manager.firmware_source.verify_running_host", return_value={"state": "ready"}), \
+                 patch("mcu_update_manager.firmware_source.service_command", side_effect=service):
+                result = switch_firmware_ref(firmware_ref="selected", klipper_path=str(repo), kalico_path=None,
+                                             execute=True, restart_host=True)
+            self.assertEqual(result["status"], "ok")
+            self.assertEqual(git(repo, "rev-parse", "HEAD"), selected)
+
     def test_building_old_ref_uses_detached_worktree(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             repo = Path(temp_dir) / "repo"
@@ -90,14 +108,14 @@ class FirmwareSourceTest(unittest.TestCase):
             self.assertEqual((repo / "local-custom.cfg").read_text(), "custom\n")
             self.assertEqual([call.args[0] for call in service.call_args_list], ["stop", "start"])
 
-    def test_failed_checkout_restarts_host(self) -> None:
+    def test_invalid_ref_is_blocked_without_stopping_host(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             repo = init_repo(Path(temp_dir))
             with patch("mcu_update_manager.firmware_source.verify_host_preflight"), \
                  patch("mcu_update_manager.firmware_source.service_command") as service:
                 result = switch_firmware_ref(firmware_ref="nonexistent-ref", klipper_path=str(repo), kalico_path=None, execute=True, restart_host=True)
-            self.assertEqual(result["status"], "failed")
-            self.assertEqual([call.args[0] for call in service.call_args_list], ["stop", "start"])
+            self.assertEqual(result["status"], "blocked")
+            service.assert_not_called()
 
     def test_compare_lists_removed_and_added_commits(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

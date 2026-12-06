@@ -12,6 +12,8 @@ from uuid import uuid4
 from .prepare_build import prepare_build_workspace, sanitize_path_part
 from .prepare_build import stm32_can_pin_symbol
 from .io_utils import atomic_write_json
+from .can_safety import require_device_bitrate
+from .path_safety import device_directory, contained_path
 
 
 def build_firmware(
@@ -27,6 +29,10 @@ def build_firmware(
     can_bitrate: str = "1000000",
     execute: bool = False,
 ) -> dict[str, Any]:
+    device_dir = device_directory(build_root, device_id)
+    target_dir = contained_path(device_dir, device_dir / sanitize_path_part(firmware_ref))
+    if execute:
+        (target_dir / "artifact.json").unlink(missing_ok=True)
     try:
         prepared = prepare_build_workspace(
             device_id=device_id,
@@ -39,9 +45,10 @@ def build_firmware(
             build_root=build_root,
             artifact_root=artifact_root,
             can_bitrate=can_bitrate,
+            job_id=uuid4().hex if execute else None,
         )
     except Exception as exc:
-        build_dir = Path(build_root).expanduser() / device_id / sanitize_path_part(firmware_ref)
+        build_dir = target_dir
         build_dir.mkdir(parents=True, exist_ok=True)
         build_log = build_dir / "build.log"
         metadata_path = build_dir / "build-result.json"
@@ -71,9 +78,10 @@ def build_firmware(
     repo_path = Path(prepared["firmware_source"]["path"]).expanduser().resolve()
     workspace = prepared["workspace"]
     build_dir = Path(workspace["build_dir"]).expanduser().resolve()
+    job_dir = Path(workspace["job_dir"]).expanduser().resolve()
     generated_config = Path(workspace["config"]).expanduser().resolve()
-    build_log = build_dir / "build.log"
-    resolved_config = build_dir / ".config.resolved"
+    build_log = job_dir / "build.log"
+    resolved_config = job_dir / ".config.resolved"
     artifact_manifest = build_dir / "artifact.json"
     artifact = Path(prepared["outputs"]["artifact"]).expanduser().resolve()
 
@@ -97,6 +105,7 @@ def build_firmware(
         result["build"]["commands"] = build_command_list(repo_path, firmware_ref, generated_config, artifact)
         return result
 
+    require_device_bitrate(result["device"], result["profile"]["build"].get("can_bitrate"))
     result["build"]["started_at"] = now_iso()
     build_log.parent.mkdir(parents=True, exist_ok=True)
     artifact.parent.mkdir(parents=True, exist_ok=True)
@@ -108,13 +117,10 @@ def build_firmware(
     build_repo_path = repo_path
     temporary_worktree: Path | None = None
     try:
-        if firmware_ref != "current":
-            temporary_worktree = build_dir / f"source-{uuid4().hex}"
-            run_build_step(result, metadata_path, "checkout",
-                           lambda: prepare_selected_source(repo_path, firmware_ref, temporary_worktree, build_log))
-            build_repo_path = temporary_worktree
-        else:
-            run_build_step(result, metadata_path, "checkout", lambda: checkout_ref(repo_path, firmware_ref, build_log))
+        temporary_worktree = job_dir / f"source-{uuid4().hex}"
+        run_build_step(result, metadata_path, "checkout",
+                       lambda: prepare_selected_source(repo_path, firmware_ref, temporary_worktree, build_log))
+        build_repo_path = temporary_worktree
         run_build_step(
             result,
             metadata_path,
@@ -142,12 +148,19 @@ def build_firmware(
         artifact = artifact.with_name(f"{artifact.stem}-{digest[:16]}{artifact.suffix}")
         if not artifact.exists():
             shutil.copy2(output_bin, artifact)
+        elf = output_bin.with_suffix(".elf")
+        if not elf.is_file():
+            raise RuntimeError("The firmware ELF is missing; the artifact cannot be verified for flashing.")
+        stored_elf = artifact.with_suffix(".elf")
+        shutil.copy2(elf, stored_elf)
+        result["build"]["elf_path"] = str(stored_elf)
+        result["build"]["elf_sha256"] = file_sha256(stored_elf)
         result["build"]["artifact"] = str(artifact)
         result["build"]["status"] = "ok"
         result["build"]["artifact_size"] = artifact.stat().st_size
         result["build"]["artifact_sha256"] = digest
         result["build"]["source_head"] = git_output(build_repo_path, ["rev-parse", "HEAD"])
-        result["firmware_source"]["current_version"] = git_output(build_repo_path, ["describe", "--tags", "--always"])
+        result["firmware_source"]["current_version"] = git_output(build_repo_path, ["describe", "--tags", "--always", "--long"])
         finish_steps(result, "ok")
     except Exception as exc:
         result["build"]["status"] = "failed"
@@ -233,12 +246,14 @@ def checkout_ref(repo_path: Path, firmware_ref: str, log_path: Path) -> None:
 
 
 def prepare_selected_source(repo_path: Path, firmware_ref: str, worktree: Path, log_path: Path) -> None:
-    if firmware_ref == "current":
-        raise ValueError("A temporary worktree is only needed for a selected source version.")
     if firmware_ref == "latest":
         run_logged(["git", "fetch", "--tags", "--prune"], repo_path, log_path)
+    requested = "HEAD" if firmware_ref == "current" else "@{upstream}" if firmware_ref == "latest" else firmware_ref
+    commit = git_output(repo_path, ["rev-parse", "--verify", "--end-of-options", f"{requested}^{{commit}}"])
+    if not commit or not __import__("re").fullmatch(r"[0-9a-f]{40,64}", commit):
+        raise ValueError("Cannot resolve an immutable firmware source commit.")
     run_logged(["git", "worktree", "add", "--detach", str(worktree),
-                "@{upstream}" if firmware_ref == "latest" else firmware_ref], repo_path, log_path)
+                commit], repo_path, log_path)
 
 
 def run_logged(command: list[str], cwd: Path, log_path: Path) -> None:
@@ -366,11 +381,15 @@ def create_artifact_manifest(result: dict[str, Any]) -> dict[str, Any]:
         },
         "artifact": {
             "path": build.get("artifact"),
+            "elf_path": build.get("elf_path"),
+            "elf_sha256": build.get("elf_sha256"),
             "size": build.get("artifact_size"),
             "sha256": build.get("artifact_sha256"),
         },
         "build": {
             "started_at": build.get("started_at"),
+            "settings": profile.get("build", {}),
+            "can_bitrate": profile.get("build", {}).get("can_bitrate"),
             "completed_at": build.get("completed_at"),
             "build_config_name": result.get("workspace", {}).get("build_config_name"),
             "generated_config": result.get("workspace", {}).get("config"),
@@ -393,6 +412,17 @@ def file_sha256_if_exists(path: Any) -> str | None:
 
 def validate_resolved_config(config_path: Path, build: dict[str, Any]) -> None:
     config_text = config_path.read_text(encoding="utf-8")
+    from .kconfig_validation import parse_config
+    assignments = parse_config(config_text)
+    config_text = {key + "=" + value for key, value in assignments.items()}
+    from .prepare_build import generate_klipper_dot_config
+    from .kconfig_validation import require_assignments
+    checked = dict(build)
+    checked.setdefault("architecture", "rp2040" if build.get("processor") == "RP2040" else "stm32")
+    try:
+        require_assignments(generate_klipper_dot_config(checked), config_path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise RuntimeError(f"Resolved Klipper config does not match selected profile: {exc}") from exc
     expected = []
     expected_any: list[tuple[str, list[str]]] = []
 

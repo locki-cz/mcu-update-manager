@@ -66,6 +66,9 @@ def verify_device(
         "artifact": artifact_summary(manifest),
         "runtime_source": discovery.get("discovery", {}).get("runtime_source"),
         "checks": checks,
+        "verification_scope": "runtime_connection_and_identity_only",
+        "image_verified": False,
+        "warning": "Runtime identity checks do not prove the full flashed image or its configuration.",
         "failed": failed,
         "status": "ok" if not failed else "failed",
         "warnings": discovery.get("discovery", {}).get("warnings", []),
@@ -87,8 +90,8 @@ def runtime_checks(device: dict[str, Any], manifest: dict[str, Any] | None) -> d
     expected_profile = manifest.get("profile", {}).get("id") if manifest else None
 
     return {
-        "runtime_seen": bool(device.get("firmware_version") or device.get("detected_chip")),
-        "runtime_app_supported": str(device.get("runtime_app") or "Klipper").lower() in ("klipper", "kalico"),
+        "runtime_seen": bool(device.get("firmware_version") and device.get("detected_chip")),
+        "runtime_app_supported": str(device.get("runtime_app") or "").lower() in ("klipper", "kalico"),
         "chip_matches_manifest": True if not expected_chip else device.get("detected_chip") == expected_chip,
         "uuid_matches_manifest": True if not expected_uuid else device.get("canbus_uuid") == expected_uuid,
         "profile_matches_manifest": True if not expected_profile else device.get("confirmed_profile") == expected_profile,

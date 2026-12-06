@@ -504,8 +504,7 @@ def load_can_nodes(can_interface: str, can_query_output: str | None, katapult_pa
             if script.is_file() and python.is_file():
                 result = subprocess.run([str(python), str(script), interface], check=False, capture_output=True, text=True, timeout=30)
                 nodes.extend(parse_can_query_output(result.stdout + "\n" + result.stderr, interface))
-            elif katapult_path:
-                nodes.extend(run_can_query(katapult_path, interface))
+            # Do not fall back to flashtool -q: it resets bootloader node IDs.
         except (OSError, subprocess.TimeoutExpired):
             continue
     return nodes
@@ -532,15 +531,7 @@ def parse_can_query_output(output: str, can_interface: str) -> list[dict[str, st
 
 
 def run_can_query(katapult_path: str, can_interface: str) -> list[dict[str, str]]:
-    flashtool = Path(katapult_path).expanduser() / "scripts" / "flashtool.py"
-    result = subprocess.run(
-        ["python3", str(flashtool), "-i", can_interface, "-q"],
-        check=False,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
-    return parse_can_query_output(result.stdout + "\n" + result.stderr, can_interface)
+    raise RuntimeError("Destructive Katapult node-ID reset is not permitted during discovery. Install Klipper's CAN query runtime.")
 
 
 def match_serial_devices(serial_devices: list[dict[str, str]], serial: str | None) -> list[dict[str, str]]:

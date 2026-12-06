@@ -7,8 +7,10 @@ from urllib.request import urlopen
 import json
 import re
 import sys
+import struct
 import subprocess
 import time
+from uuid import uuid4
 
 from .firmware_source import inspect_firmware_sources
 from .dfu_target import select_dfu_port
@@ -176,7 +178,11 @@ def dfu_flash(
         raise ValueError(f"Firmware target is not supported by this profile: {firmware_kind} ({communication})")
     build_config = target_build_config(profile, firmware_kind, communication, can_bitrate)
     source = source_for_target(firmware_kind, klipper_path, kalico_path, katapult_path)
-    build_dir = (Path(build_root).expanduser() / sanitize_path_part(dfu_device_id or "dfu") / "dfu" / sanitize_path_part(profile_id) / firmware_kind / sanitize_path_part(communication)).resolve()
+    from .path_safety import device_directory, contained_path
+    device_dir = device_directory(build_root, sanitize_path_part(dfu_device_id or "dfu"))
+    build_dir = contained_path(device_dir, device_dir / "dfu" / sanitize_path_part(profile_id) / firmware_kind / sanitize_path_part(communication))
+    if execute:
+        build_dir = contained_path(device_dir, build_dir / "jobs" / uuid4().hex)
     config_path = build_dir / ".config.mcu-update-manager"
     log_path = build_dir / "dfu-flash.log"
     result_path = build_dir / "dfu-flash-result.json"
@@ -235,8 +241,30 @@ def dfu_flash(
         result["steps"][3]["label"] = "Verify USB Katapult and flash application"
 
     try:
+        from .build_firmware import prepare_selected_source
+        source_root = Path(source["path"])
+        isolated_source = build_dir / f"source-{uuid4().hex}"
+        prepare_selected_source(source_root, "current" if firmware_kind == "katapult" else firmware_ref,
+                                isolated_source, log_path)
+        source = {**source, "path": str(isolated_source)}
+        artifact = artifact_path(source["path"], firmware_kind)
+        commands = command_plan(source["path"], config_path, profile, firmware_kind, communication, artifact)
+        if usb_bootloader:
+            commands[-1] = [*tool, "-f", str(artifact)]
+        result["build_source"] = str(isolated_source)
+        result["artifact"] = str(artifact)
+        result["commands_preview"] = printable_commands(commands)
+        atomic_write_json(result_path, result)
         for index, command in enumerate(commands):
             if index == 3:
+                from .kconfig_validation import require_assignments
+                requested = config_for_target(firmware_kind, build_config)
+                require_assignments(requested, config_path.read_text())
+                if build_config.get("architecture") == "stm32":
+                    expected = stm32_image_address(profile, firmware_kind)
+                    verify_stm32_image(artifact.with_suffix(".elf"), artifact, expected)
+                    result["verified_image_address"] = hex(expected)
+                    atomic_write_json(result_path, result)
                 require_idle_printer(moonraker_url)
                 if usb_bootloader:
                     if not serial.is_symlink() or not serial.exists():
@@ -254,10 +282,17 @@ def dfu_flash(
                     if not dfu_device_id:
                         raise RuntimeError("Select the RP2040 BOOTSEL device after scanning before flashing.")
                     vid_pid = str(profile.initial_flash.get("boot_vid_pid") or "2e8a:0003")
-                    # Klipper's make flash selects by USB ID, not the chosen bus/address.
-                    # Refuse ambiguous targets, then confirm the selected device is still present.
-                    select_dfu_port(None, vid_pid)
-                    select_dfu_port(dfu_device_id, vid_pid)
+                    image = "out/katapult.withclear.uf2" if firmware_kind == "katapult" else "out/klipper.uf2"
+                    # Build tools and an address-carrying UF2; never invoke family-wide make flash.
+                    run_logged(["make", "-C", source["path"], "lib/rp2040_flash/rp2040_flash",
+                                "out/katapult.uf2" if firmware_kind == "katapult" else image,
+                                f"KCONFIG_CONFIG={config_path}"], log_path)
+                    offset = 0 if firmware_kind == "katapult" else {"No bootloader": 0, "16KiB": 16384}[build_config["bootloader_offset"]]
+                    verify_rp2040_uf2(Path(source["path"]) / image, 0x10000000 + offset)
+                    port = select_dfu_port(dfu_device_id, vid_pid)
+                    command = bootsel_target_command(Path(source["path"]), image, port, dfu_device_id)
+                    require_idle_printer(moonraker_url)
+                    result["commands_preview"][index] = " ".join(command)
             step = result["steps"][index]
             step["status"] = "running"
             step["started_at"] = now_iso()
@@ -265,8 +300,13 @@ def dfu_flash(
             atomic_write_json(result_path, result)
             try:
                 output = run_logged(command, log_path)
+                if index == 1:
+                    from .kconfig_validation import require_assignments
+                    require_assignments(config_for_target(firmware_kind, build_config), config_path.read_text())
                 if usb_bootloader and index == 3 and not ("Verification Complete" in output and "Programming Complete" in output):
                     raise RuntimeError("Katapult did not confirm programming and verification. Check the log before retrying.")
+                if index == 3 and profile.initial_flash.get("method") == "rp2040_bootsel_make_flash":
+                    verify_bootsel_transfer(output, int(command[-2]), int(command[-1]))
             except DfuLeaveUnverified:
                 if firmware_kind != "katapult" or communication != "usb" or "-p" not in command:
                     raise RuntimeError("The download completed, but the DFU restart could not be verified. Check the device before continuing.")
@@ -383,12 +423,21 @@ def config_for_target(firmware_kind: str, build: dict[str, Any]) -> str:
 
 
 def generate_katapult_dot_config(build: dict[str, Any]) -> str:
-    klipper_like = generate_klipper_dot_config(build)
+    if build.get("communication") not in {"usb", "canbus"}:
+        raise ValueError("Katapult requires USB or CAN, not a Klipper bridge configuration.")
+    for key in ('support_bootloader_entry', 'support_double_click_reset'):
+        if key in build and not isinstance(build[key], bool):
+            raise ValueError(f'Katapult {key} must be a boolean.')
+    led = build.get('status_led_pin') or None
+    if led is not None and (not isinstance(led, str) or not re.fullmatch(r'!?(?:P[A-K](?:[0-9]|1[0-5])|gpio(?:[0-9]|[12][0-9]))', led)):
+        raise ValueError('Katapult LED must be a literal MCU pin.')
+    klipper_like = generate_klipper_dot_config({**build, "bootloader_offset": "No bootloader"})
     lines = [
         "# Auto-generated by mcu-update-manager",
         "# Katapult firmware config.",
     ]
-    lines.extend(line for line in klipper_like.splitlines() if line and not line.startswith("#"))
+    lines.extend(line for line in klipper_like.splitlines() if line and not line.startswith("#")
+                 and not line.startswith("CONFIG_CAN_UUID_USE_CHIPID="))
     app_offsets = {
         "8KiB": "CONFIG_STM32_APP_START_2000=y",
         "16KiB": "CONFIG_STM32_APP_START_4000=y",
@@ -400,10 +449,16 @@ def generate_katapult_dot_config(build: dict[str, Any]) -> str:
         lines.append(app_offsets[app_offset])
     if build.get("architecture") == "stm32" and app_offset not in app_offsets:
         raise ValueError(f"Unsupported Katapult application offset: {app_offset}")
-    if build.get("support_bootloader_entry") or build.get("support_double_click_reset"):
-        lines.append("CONFIG_DOUBLE_RESET=y")
+    if build.get("architecture") == "rp2040" and app_offset != "16KiB":
+        raise ValueError('Katapult RP2040 requires the explicit 16KiB application offset.')
+    if build.get("support_double_click_reset"):
+        lines.append("CONFIG_ENABLE_DOUBLE_RESET=y")
+    else:
+        lines.append("CONFIG_ENABLE_DOUBLE_RESET=n")
     if build.get("status_led") or build.get("status_led_pin"):
-        lines.append("CONFIG_STATUS_LED=y")
+        lines.append("CONFIG_ENABLE_LED=y")
+    else:
+        lines.append("CONFIG_ENABLE_LED=n")
     if build.get("status_led_pin"):
         lines.append(f"CONFIG_STATUS_LED_PIN=\"{build.get('status_led_pin')}\"")
     return "\n".join(lines) + "\n"
@@ -434,10 +489,14 @@ def command_plan(
     initial = profile.initial_flash
     method = str(initial.get("method") or "")
     if method in {"dfu_util", "klipper_make_flash_dfu"} or initial.get("dfu_vid_pid"):
+        address = stm32_image_address(profile, firmware_kind)
+        destination = f"{hex(address)}:leave"
+        if firmware_kind == "katapult":
+            destination = f"{hex(address)}:mass-erase:force:leave"
         commands.append(
             [
-                "sudo", "dfu-util", "-R", "-a", "0",
-                "-s", "0x08000000:mass-erase:force:leave",
+                "dfu-util", "-R", "-a", "0",
+                "-s", destination,
                 "-D", str(artifact),
                 "-d", str(initial.get("dfu_vid_pid") or "0483:df11"),
             ]
@@ -448,6 +507,97 @@ def command_plan(
         raise ValueError(f"Unsupported initial flash method for {profile.id}: {method}")
 
     return commands
+
+
+def stm32_image_address(profile: HardwareProfile, firmware_kind: str) -> int:
+    config = profile.bootloader if firmware_kind == "katapult" else profile.build
+    if config.get("architecture") != "stm32":
+        raise ValueError("STM32 DFU requires an explicit STM32 profile.")
+    if firmware_kind == "katapult":
+        return 0x08000000
+    if firmware_kind != "klipper":
+        raise ValueError("Unknown STM32 firmware kind.")
+    offsets = {"No bootloader": 0, "8KiB": 8192, "16KiB": 16384,
+               "32KiB": 32768, "64KiB": 65536, "128KiB": 131072}
+    offset = config.get("bootloader_offset")
+    if offset not in offsets:
+        raise ValueError("Application DFU requires an explicit supported bootloader offset.")
+    return 0x08000000 + offsets[offset]
+
+
+def bootsel_target_command(source: Path, image: str, port: str, device_id: str,
+                           sysfs: Path = Path("/sys/bus/usb/devices")) -> list[str]:
+    from .dfu_target import DFU_ID
+    identity = DFU_ID.fullmatch(device_id or "")
+    if not identity or (identity[3].lower(), identity[4].lower()) != ("2e8a", "0003"):
+        raise ValueError("Select an exact RP2040 BOOTSEL device.")
+    target = sysfs / port
+    bus = int((target / "busnum").read_text().strip())
+    address = int((target / "devnum").read_text().strip())
+    if ((bus, address) != (int(identity[1]), int(identity[2]))
+            or (target / "idVendor").read_text().strip().lower() != "2e8a"
+            or (target / "idProduct").read_text().strip().lower() != "0003"):
+        raise ValueError("BOOTSEL identity changed after discovery.")
+    tool, firmware = source / "lib/rp2040_flash/rp2040_flash", source / image
+    if not tool.is_file() or not firmware.is_file():
+        raise ValueError("The exact RP2040 flash tool or UF2 image is missing.")
+    return [str(tool), str(firmware), str(bus), str(address)]
+
+
+def verify_rp2040_uf2(path: Path, expected: int) -> None:
+    data = path.read_bytes()
+    if not data or len(data) % 512:
+        raise ValueError("Invalid RP2040 UF2 size.")
+    addresses = []
+    block_numbers = set()
+    total = len(data) // 512
+    for offset in range(0, len(data), 512):
+        magic1, magic2, flags, address, size, number, count, family = struct.unpack_from("<8I", data, offset)
+        if ((magic1, magic2) != (0x0A324655, 0x9E5D5157)
+                or struct.unpack_from("<I", data, offset + 508)[0] != 0x0AB16F30
+                or not flags & 0x2000 or flags & 1 or family != 0xE48BFF56
+                or count != total or not 0 <= number < total or number in block_numbers
+                or size != 256 or address % 256 or address < expected or address + size > 0x10200000):
+            raise ValueError("UF2 block targets the wrong processor or flash region.")
+        block_numbers.add(number)
+        addresses.append((address, address + size))
+    addresses.sort()
+    if addresses[0][0] != expected or any(left[1] > right[0] for left, right in zip(addresses, addresses[1:])):
+        raise ValueError("UF2 has an incorrect base address or overlapping block addresses.")
+
+
+def verify_bootsel_transfer(output: str, bus: int, address: int) -> None:
+    # rp2040_flash can exit zero when no device was found; require transfer evidence.
+    found = re.search(r'Found rp2040 device on USB bus (\d+) address (\d+)', output)
+    pages = re.search(r'Loaded UF2 image with (\d+) pages', output)
+    if (not found or tuple(map(int, found.groups())) != (bus, address)
+            or not pages or int(pages[1]) <= 0 or 'Flashing' not in output or 'Rebooting device' not in output):
+        raise RuntimeError('BOOTSEL flasher did not confirm a transfer to the selected USB bus/address.')
+
+
+def verify_stm32_image(elf_path: Path, binary_path: Path, expected: int, flash_end: int = 0x08200000) -> None:
+    """Check ARM ELF load addresses and bind the actual .bin bytes before writing."""
+    elf = elf_path.read_bytes()
+    binary = binary_path.read_bytes()
+    if len(elf) < 52 or elf[:7] != b"\x7fELF\x01\x01\x01" or struct.unpack_from("<H", elf, 18)[0] != 40:
+        raise ValueError("Expected a 32-bit little-endian ARM ELF image.")
+    phoff = struct.unpack_from("<I", elf, 28)[0]
+    entry_size, count = struct.unpack_from("<HH", elf, 42)
+    if entry_size != 32 or not 1 <= count <= 128 or phoff < 52 or phoff + count * entry_size > len(elf):
+        raise ValueError("Invalid ELF program-header table.")
+    segments = []
+    for index in range(count):
+        kind, offset, _, physical, size, _, _, _ = struct.unpack_from("<8I", elf, phoff + index * entry_size)
+        if kind != 1 or not size:
+            continue
+        if offset + size > len(elf) or physical < expected or physical + size > flash_end:
+            raise ValueError("ELF load segment is outside the expected application flash region.")
+        start = physical - expected
+        if start + size > len(binary) or binary[start:start + size] != elf[offset:offset + size]:
+            raise ValueError("Binary does not match the ELF load segments.")
+        segments.append((physical, physical + size))
+    if not segments or min(start for start, _ in segments) != expected or max(end for _, end in segments) - expected != len(binary):
+        raise ValueError("Firmware link address or binary extent does not match the selected DFU target.")
 
 
 def printable_commands(commands: list[list[str]]) -> list[str]:
@@ -470,7 +620,7 @@ def dfu_step_descriptions(firmware_kind: str, communication: str) -> list[tuple[
 def run_logged(command: list[str], log_path: Path) -> str:
     with log_path.open("a", encoding="utf-8") as log:
         log.write(f"\n$ {' '.join(command)}\n")
-        result = subprocess.run(command, check=False, capture_output=True, text=True)
+        result = subprocess.run(command, check=False, capture_output=True, text=True, timeout=300)
         output = result.stdout + result.stderr
         log.write(output)
 

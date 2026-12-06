@@ -4,8 +4,10 @@ from pathlib import Path
 from typing import Any
 import hashlib
 import json
+import shlex
+from .tool_runtime import firmware_python
 
-from .devices import devices_by_id, load_devices
+from .devices import devices_by_id, load_devices, require_live_identity
 from .preflight import check_katapult
 from .profiles import load_profiles
 
@@ -27,6 +29,7 @@ def create_flash_plan(
     confirmed = devices_by_id(load_devices(devices_path)).get(device_id)
     if not confirmed:
         raise ValueError(f"Device is not confirmed in {devices_path}: {device_id}")
+    require_live_identity(discovered[device_id], confirmed)
 
     profile_id = confirmed.get("confirmed_profile")
     profiles = {profile.id: profile for profile in load_profiles(profile_paths)}
@@ -42,8 +45,8 @@ def create_flash_plan(
     manifest = load_manifest(artifact_manifest)
     artifact_path = resolve_artifact_path(artifact, manifest)
     device = discovered[device_id]
-    uuid = confirmed.get("canbus_uuid") or device.get("canbus_uuid")
-    can_interface = confirmed.get("can_interface") or device.get("can_interface") or "can0"
+    uuid = device.get("canbus_uuid")
+    can_interface = device.get("can_interface")
     serial = resolve_serial(confirmed, device)
     if flash_method in {"can_katapult", "usb_katapult_or_make_flash"} and not uuid:
         raise ValueError(f"Device does not have a canbus_uuid: {device_id}")
@@ -142,6 +145,8 @@ def direct_usb_flash_commands(manifest: dict[str, Any] | None, serial: str, buil
 
 
 def can_katapult_steps(flashtool: str, can_interface: str, uuid: str, artifact_path: str) -> list[dict[str, Any]]:
+    python = shlex.quote(firmware_python())
+    flashtool, can_interface, uuid, artifact_path = map(shlex.quote, (flashtool, can_interface, uuid, artifact_path))
     return [
             {
                 "id": "stop_klipper",
@@ -152,25 +157,25 @@ def can_katapult_steps(flashtool: str, can_interface: str, uuid: str, artifact_p
             {
                 "id": "enter_katapult",
                 "label": "Reset MCU into Katapult",
-                "command": f"python3 {flashtool} -i {can_interface} -r -u {uuid}",
+                "command": f"{python} {flashtool} -i {can_interface} -r -u {uuid}",
                 "expect": "The command may print Flash success, but this step only reboots the MCU.",
             },
             {
                 "id": "verify_katapult",
                 "label": "Verify Katapult mode",
-                "command": f"python3 {flashtool} -i {can_interface} -q",
+                "command": f"{python} {flashtool} -i {can_interface} -q",
                 "expect": f"UUID {uuid} should report application Katapult.",
             },
             {
                 "id": "flash_firmware",
                 "label": "Flash firmware artifact",
-                "command": f"python3 {flashtool} -i {can_interface} -f {artifact_path} -u {uuid}",
+                "command": f"{python} {flashtool} -i {can_interface} -f {artifact_path} -u {uuid}",
                 "expect": "Flash completes without errors.",
             },
             {
                 "id": "verify_klipper",
                 "label": "Verify Klipper mode",
-                "command": f"python3 {flashtool} -i {can_interface} -q",
+                "command": f"{python} {flashtool} -i {can_interface} -q",
                 "expect": f"UUID {uuid} should report application Klipper.",
             },
             {
@@ -184,6 +189,8 @@ def can_katapult_steps(flashtool: str, can_interface: str, uuid: str, artifact_p
 
 def usb_make_flash_steps(manifest: dict[str, Any] | None, flashtool: str, can_interface: str, uuid: str) -> list[dict[str, Any]]:
     artifact_path = resolve_artifact_path(None, manifest)
+    python = shlex.quote(firmware_python())
+    flashtool, can_interface, uuid, artifact_path = map(shlex.quote, (flashtool, can_interface, uuid, artifact_path))
     return [
         {
             "id": "stop_klipper",
@@ -194,7 +201,7 @@ def usb_make_flash_steps(manifest: dict[str, Any] | None, flashtool: str, can_in
         {
             "id": "enter_katapult",
             "label": "Reset MCU into Katapult",
-            "command": f"python3 {flashtool} -i {can_interface} -r -u {uuid}",
+            "command": f"{python} {flashtool} -i {can_interface} -r -u {uuid}",
             "expect": "The command reboots the USB-CAN bridge mainboard into Katapult mode.",
         },
         {
@@ -206,13 +213,13 @@ def usb_make_flash_steps(manifest: dict[str, Any] | None, flashtool: str, can_in
         {
             "id": "flash_firmware",
             "label": "Flash firmware over USB Katapult",
-            "command": f"python3 {flashtool} -f {artifact_path} -d <usb-katapult-serial>",
+            "command": f"{python} {flashtool} -f {artifact_path} -d <usb-katapult-serial>",
             "expect": "Katapult USB flash completes without errors.",
         },
         {
             "id": "verify_klipper",
             "label": "Verify CAN UUID after reboot",
-            "command": f"python3 {flashtool} -i {can_interface} -q",
+            "command": f"{python} {flashtool} -i {can_interface} -q",
             "expect": f"UUID {uuid} should report application Klipper.",
         },
         {
@@ -225,26 +232,14 @@ def usb_make_flash_steps(manifest: dict[str, Any] | None, flashtool: str, can_in
 
 
 def resolve_serial(confirmed: dict[str, Any], device: dict[str, Any]) -> str | None:
-    if confirmed.get("serial"):
-        return str(confirmed["serial"])
-    if device.get("serial"):
-        return str(device["serial"])
-    for candidate in device.get("matching_serial_devices", []) or []:
-        if isinstance(candidate, dict) and candidate.get("path"):
-            return str(candidate["path"])
+    if device.get("transport") == "usb":
+        require_live_identity(device, confirmed)
+        return device["serial"]
     return None
 
 
 def usb_make_flash_commands(manifest: dict[str, Any] | None, flashtool: str, can_interface: str, uuid: str) -> list[str]:
-    artifact_path = resolve_artifact_path(None, manifest)
-    return [
-        "sudo -n systemctl stop klipper",
-        f"python3 {flashtool} -i {can_interface} -r -u {uuid}",
-        "wait for /dev/serial/by-id/usb-katapult*",
-        f"python3 {flashtool} -f {artifact_path} -d <usb-katapult-serial>",
-        f"python3 {flashtool} -i {can_interface} -q",
-        "sudo -n systemctl start klipper",
-    ]
+    return [step["command"] for step in usb_make_flash_steps(manifest, flashtool, can_interface, uuid)]
 
 
 def usb_make_flash_command(manifest: dict[str, Any] | None, serial: str | None, build: dict[str, Any], artifact_path: str) -> str:
@@ -257,9 +252,9 @@ def usb_make_flash_command(manifest: dict[str, Any] | None, serial: str | None, 
     if not processor.startswith("stm32") or offset not in offsets:
         raise ValueError("Direct USB artifact flashing requires a verified STM32 processor and bootloader offset.")
     script = Path(firmware_repo_path(manifest)) / "scripts" / "flash_usb.py"
-    command = ["python3", str(script), "-t", processor, "-d", serial,
+    command = [firmware_python(), str(script), "-t", processor, "-d", serial,
                "-s", hex(0x08000000 + offsets[offset]), artifact_path]
-    return " ".join(command)
+    return shlex.join(command)
 
 
 def firmware_repo_path(manifest: dict[str, Any] | None) -> str:
@@ -320,7 +315,8 @@ def check_manifest(
         "device_id": manifest.get("device", {}).get("id") == device_id,
         "profile_id": manifest.get("profile", {}).get("id") == profile_id,
         "artifact_path": str(manifest.get("artifact", {}).get("path")) == artifact_path,
-        "artifact_sha256": True if not manifest_sha else manifest_sha == artifact_info.get("sha256"),
+        "artifact_sha256": bool(manifest_sha) and manifest_sha == artifact_info.get("sha256"),
+        "profile_digest": bool(manifest.get("profile", {}).get("digest")) and manifest["profile"]["digest"] == profile_digest,
     }
     saved_digest = manifest.get("profile", {}).get("digest")
     if saved_digest:
@@ -339,14 +335,7 @@ def check_manifest(
 
 
 def flash_commands(flashtool: str, can_interface: str, uuid: str, artifact_path: str) -> list[str]:
-    return [
-        "sudo -n systemctl stop klipper",
-        f"python3 {flashtool} -i {can_interface} -r -u {uuid}",
-        f"python3 {flashtool} -i {can_interface} -q",
-        f"python3 {flashtool} -i {can_interface} -f {artifact_path} -u {uuid}",
-        f"python3 {flashtool} -i {can_interface} -q",
-        "sudo -n systemctl start klipper",
-    ]
+    return [step["command"] for step in can_katapult_steps(flashtool, can_interface, uuid, artifact_path)]
 
 
 def file_sha256(path: Path) -> str:

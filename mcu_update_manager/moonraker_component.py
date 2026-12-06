@@ -7,6 +7,8 @@ import json
 import re
 import subprocess
 import sys
+import hashlib
+from contextvars import ContextVar
 from contextlib import suppress
 from contextlib import nullcontext
 from urllib.parse import quote
@@ -20,7 +22,12 @@ from .hardware_options import processor_options
 from .operation_cache import finish_operation, is_active, mark_interrupted, new_operation, read_operation, write_operation
 from .profiles import automatic_build_ready, load_profiles
 from .status import latest_operation_for_device
-from .shared_lock import aldis_operation_lock
+from .shared_lock import aldis_operation_lock, OperationLockError
+from .can_safety import interface_bitrate
+from .confirmed_plans import ConfirmedPlans
+
+_write_request = ContextVar("mcu_write_request", default=None)
+_operation_lock_owned = ContextVar("mcu_operation_lock_owned", default=False)
 
 
 def load_component(config: Any) -> "MCUUpdateManagerComponent":
@@ -49,10 +56,16 @@ class MCUUpdateManagerComponent:
         self.moonraker_url = config.get("moonraker_url", "http://127.0.0.1:7125")
         self.operation_lock = asyncio.Lock()
         self.active_task: asyncio.Task[None] | None = None
-        mark_interrupted(self.cache_path)
+        self.confirmed_plans = ConfirmedPlans()
+        from .worker import worker_alive
+        if not worker_alive(self.cache_path):
+            mark_interrupted(self.cache_path)
 
         if not self.enabled:
             return
+
+        self.server.register_endpoint("/machine/mcu-update-manager/protocol", ["GET"], self._handle_protocol)
+        self.server.register_endpoint("/machine/mcu-update-manager/acknowledge_recovery", ["POST"], self._write_handler(self._handle_acknowledge_recovery))
 
         self.server.register_endpoint(
             "/machine/mcu-update-manager/status",
@@ -72,7 +85,7 @@ class MCUUpdateManagerComponent:
         self.server.register_endpoint(
             "/machine/mcu-update-manager/confirm",
             ["POST"],
-            self._handle_confirm,
+            self._write_handler(self._handle_confirm),
         )
         self.server.register_endpoint(
             "/machine/mcu-update-manager/profile",
@@ -87,12 +100,12 @@ class MCUUpdateManagerComponent:
         self.server.register_endpoint(
             "/machine/mcu-update-manager/profile/save",
             ["POST"],
-            self._handle_save_profile,
+            self._write_handler(self._handle_save_profile),
         )
         self.server.register_endpoint(
             "/machine/mcu-update-manager/switch_firmware_ref",
             ["POST"],
-            self._handle_switch_firmware_ref,
+            self._write_handler(self._handle_switch_firmware_ref),
         )
         self.server.register_endpoint(
             "/machine/mcu-update-manager/compare_firmware_ref",
@@ -102,43 +115,69 @@ class MCUUpdateManagerComponent:
         self.server.register_endpoint(
             "/machine/mcu-update-manager/build",
             ["POST"],
-            self._handle_build,
+            self._write_handler(self._handle_build),
         )
         self.server.register_endpoint(
             "/machine/mcu-update-manager/update_legacy",
             ["POST"],
-            self._handle_update_legacy,
+            self._write_handler(self._handle_update_legacy),
         )
         self.server.register_endpoint(
             "/machine/mcu-update-manager/flash",
             ["POST"],
-            self._handle_flash,
+            self._write_handler(self._handle_flash),
         )
         self.server.register_endpoint(
             "/machine/mcu-update-manager/cartographer_flash",
             ["POST"],
-            self._handle_cartographer_flash,
+            self._write_handler(self._handle_cartographer_flash),
         )
         self.server.register_endpoint(
             "/machine/mcu-update-manager/cartographer_usb_to_can",
             ["POST"],
-            self._handle_cartographer_usb_to_can,
+            self._write_handler(self._handle_cartographer_usb_to_can),
         )
         self.server.register_endpoint(
             "/machine/mcu-update-manager/cartographer_dfu_flash",
             ["POST"],
-            self._handle_cartographer_dfu_flash,
+            self._write_handler(self._handle_cartographer_dfu_flash),
         )
         self.server.register_endpoint(
             "/machine/mcu-update-manager/dfu_flash",
             ["POST"],
-            self._handle_dfu_flash,
+            self._write_handler(self._handle_dfu_flash),
         )
         self.server.register_endpoint(
             "/machine/mcu-update-manager/verify",
             ["POST"],
-            self._handle_verify,
+            self._write_handler(self._handle_verify),
         )
+
+    async def _handle_protocol(self, _web_request: Any) -> dict[str, Any]:
+        from .worker import worker_ready
+        return {"api_version": 2, "worker_ready": worker_ready(self.cache_path)}
+
+    async def _handle_acknowledge_recovery(self, request):
+        operation = read_operation(self.cache_path)
+        if (not operation or operation.get("status") != "interrupted"
+                or request.get_str("job_id") != operation.get("job_id")
+                or not request.get_boolean("device_checked", False)):
+            raise self.server.error("Inspect the interrupted device and explicitly acknowledge this job before clearing recovery.")
+        operation["interruption_error"] = operation.get("error")
+        operation["recovery_acknowledged"] = True
+        finish_operation(self.cache_path, operation, status="cancelled")
+        return {"status": "cancelled", "message": "Interrupted job cancelled after inspection. It will not be replayed; a new confirmed plan is required."}
+
+    def _write_handler(self, handler):
+        async def checked(web_request):
+            if web_request.get_int("protocol_version", 0) != 2:
+                raise self.server.error("Frontend/backend protocol mismatch. Install matching mcu-update-manager UI and backend before making changes.")
+            context = _write_request.set(web_request)
+            try:
+                return await handler(web_request)
+            finally:
+                _write_request.reset(context)
+        return checked
 
     async def _handle_status(self, web_request: Any) -> dict[str, Any]:
         refresh = web_request.get_str("refresh_repositories", "false").lower() == "true"
@@ -148,7 +187,18 @@ class MCUUpdateManagerComponent:
             command.append("--refresh-repositories")
         if configured_only:
             command.append("--configured-only")
-        result = await self._run_json(command)
+        status_cache = self.repo_path / "cache" / "last-status.json"
+        try:
+            result = await self._run_json(command)
+        except OperationLockError as exc:
+            cached = read_operation(status_cache)
+            if not cached:
+                raise self.server.error("Discovery is deferred while a firmware operation holds the lock; no cached inventory is available.") from exc
+            cached.setdefault("discovery", {})["scan_deferred"] = True
+            cached["discovery"]["warning"] = "Firmware operation in progress; showing cached inventory without scanning devices."
+            return cached
+        if not configured_only or not status_cache.exists():
+            atomic_write_json(status_cache, result)
         scan_cache = self.repo_path / "cache" / "last-scan.json"
         if configured_only:
             try:
@@ -162,6 +212,9 @@ class MCUUpdateManagerComponent:
 
     async def _handle_operation(self, _web_request: Any) -> dict[str, Any]:
         cached = read_operation(self.cache_path)
+        from .worker import worker_alive
+        if is_active(cached) and not worker_alive(self.cache_path):
+            cached = mark_interrupted(self.cache_path)
         if not cached:
             return {"status": "idle", "job": None, "operation": None}
 
@@ -302,6 +355,16 @@ class MCUUpdateManagerComponent:
         flavour = web_request.get_str("flavour", "full")
         device_serial = web_request.get_str("device_serial", "")
         canbus_uuid = web_request.get_str("canbus_uuid", "")
+        conversion_id = web_request.get_str("conversion_id", "")
+        if phase == "flash_can" and not firmware_version:
+            raise self.server.error("Select the exact Cartographer firmware version before confirming the CAN write.")
+        if phase == "deploy_katapult":
+            inventory = await self._run_json([*self._status_command(), "--configured-only"])
+            selected = next((device for device in inventory.get("devices", []) if device.get("id") == device_id), None)
+            if (not selected or selected.get("transport") != "usb" or selected.get("serial") != device_serial
+                    or not re.search(r"cartographer\s+v4\b", str(selected.get("firmware_version", "")), re.I)
+                    or selected.get("detected_chip") != "stm32g431xx"):
+                raise self.server.error("Select a connected, runtime-identified Cartographer V4 USB probe.")
         command = [
             *self._base_command(),
             "cartographer-usb-to-can",
@@ -329,6 +392,9 @@ class MCUUpdateManagerComponent:
             command.extend(["--device-serial", device_serial])
         if canbus_uuid:
             command.extend(["--canbus-uuid", canbus_uuid])
+        if conversion_id:
+            command.extend(["--conversion-id", conversion_id])
+        command.extend(["--build-root", self.build_root])
         return await self._start_operation("cartographer_usb_to_can", device_id, command)
 
     async def _handle_cartographer_dfu_flash(self, web_request: Any) -> dict[str, Any]:
@@ -337,7 +403,9 @@ class MCUUpdateManagerComponent:
         firmware_version = web_request.get_str("firmware_version")
         target_protocol = web_request.get_str("target_protocol")
         flavour = web_request.get_str("flavour", "full")
-        probe_version = web_request.get_str("probe_version", "v4")
+        probe_version = web_request.get_str("probe_version")
+        if probe_version not in {"v3", "v4"}:
+            raise self.server.error("Select the exact Cartographer hardware revision before DFU flashing.")
         return await self._start_operation("cartographer_dfu_flash", device_id,
             [
                 *self._base_command(),
@@ -405,6 +473,14 @@ class MCUUpdateManagerComponent:
     async def _handle_build(self, web_request: Any) -> dict[str, Any]:
         device_id = web_request.get_str("device_id")
         firmware_ref = web_request.get_str("firmware_ref", "current")
+        discovery_path = await self._ensure_discovery()
+        discovery = json.loads(discovery_path.read_text())
+        device = next((item for item in discovery.get("devices", []) if item.get("id") == device_id), None)
+        if not device:
+            raise self.server.error("Selected device is missing from discovery.")
+        bitrate = self.can_bitrate
+        if device.get("transport") == "can":
+            bitrate = await asyncio.to_thread(interface_bitrate, device.get("can_interface"))
         return await self._start_operation("build", device_id,
             [
                 *self._base_command(),
@@ -413,10 +489,12 @@ class MCUUpdateManagerComponent:
                 device_id,
                 "--firmware-ref",
                 firmware_ref,
+                "--can-bitrate",
+                bitrate,
                 "--devices-path",
                 self.devices_path,
                 "--discovery-json",
-                str(await self._ensure_discovery()),
+                str(discovery_path),
                 *self._profile_args(),
                 "--klipper-path",
                 self.klipper_path,
@@ -701,6 +779,12 @@ class MCUUpdateManagerComponent:
         return paths
 
     async def _run_json(self, command: list[str]) -> dict[str, Any]:
+        if any(part in {"discover", "status", "verify-device"} for part in command) and not _operation_lock_owned.get():
+            with aldis_operation_lock():
+                return await self._run_json_unlocked(command)
+        return await self._run_json_unlocked(command)
+
+    async def _run_json_unlocked(self, command: list[str]) -> dict[str, Any]:
         process = await asyncio.create_subprocess_exec(
             *command,
             cwd=self.repo_path,
@@ -733,23 +817,149 @@ class MCUUpdateManagerComponent:
             raise self.server.error(f"Invalid mcu-update-manager JSON output: {exc}") from exc
 
     async def _start_operation(self, action: str, device_id: str | None, command: list[str]) -> dict[str, Any]:
+        from .worker import worker_ready, SETTINGS
+        if not worker_ready(self.cache_path):
+            raise self.server.error("The supervised mcu-update-manager worker is not running. Install/start the worker service before changing firmware or sources.")
+        if device_id is not None:
+            from .path_safety import device_component
+            device_component(device_id)
+        if action == "flash":
+            command = [*command, *self._flash_location_args()]
         cached = read_operation(self.cache_path)
+        if cached and cached.get("status") == "interrupted" and cached.get("action") in {
+            "flash", "legacy_update", "dfu_flash", "cartographer_flash",
+            "cartographer_dfu_flash", "cartographer_usb_to_can",
+        }:
+            raise self.server.error("A firmware write was interrupted. Verify and recover the physical device before resetting the operation journal; automatic retry is blocked.")
         if (self.active_task and not self.active_task.done()) or is_active(cached):
             raise self.server.error("Another mcu-update-manager operation is already running.")
 
+        if action in {"flash", "legacy_update", "dfu_flash", "cartographer_flash", "cartographer_dfu_flash", "cartographer_usb_to_can"}:
+            request = _write_request.get()
+            if request is None:
+                raise self.server.error("A server-confirmed flash plan is required.")
+            snapshot = await asyncio.to_thread(self._flash_plan_snapshot, action, device_id, command)
+            token = request.get_str("confirmation_token", "")
+            if not token:
+                return {"status": "confirmation_required", "confirmation_token": self.confirmed_plans.issue(snapshot),
+                        "summary": f"Confirm {action} for {device_id}.\n\n" + " ".join(command[3:]),
+                        "fingerprint": self.confirmed_plans.fingerprint(snapshot)}
+            self.confirmed_plans.consume(token, snapshot)
+
+        if (self.active_task and not self.active_task.done()) or is_active(read_operation(self.cache_path)):
+            raise self.server.error("Another operation started while the plan was being checked.")
+
         operation = new_operation(action, device_id)
+        if action in {"flash", "legacy_update", "dfu_flash", "cartographer_flash", "cartographer_dfu_flash", "cartographer_usb_to_can"}:
+            operation["confirmed_plan"] = self.confirmed_plans.fingerprint(snapshot)
+        operation["worker_command"] = command
+        operation["worker_settings"] = {key: str(getattr(self, key)) for key in SETTINGS}
         write_operation(self.cache_path, operation)
-        self.active_task = asyncio.create_task(self._run_cached_operation(operation, command))
         return {"status": "queued", "job_id": operation["job_id"], "job": operation}
+
+    def _flash_location_args(self):
+        return ["--build-root", getattr(self, "build_root", "builds"),
+                "--artifact-root", getattr(self, "artifact_root", "artifacts"),
+                "--klipper-path", getattr(self, "klipper_path", "~/klipper"),
+                "--kalico-path", getattr(self, "kalico_path", "~/kalico")]
+
+    def _flash_plan_snapshot(self, action, device_id, command):
+        from .path_safety import contained_path
+        from .instance_safety import verify_instance
+        def path(value):
+            candidate = Path(value).expanduser()
+            return (candidate if candidate.is_absolute() else self.repo_path / candidate).resolve()
+        def digest(file):
+            return hashlib.sha256(file.read_bytes()).hexdigest()
+        snapshot = {"action": action, "device": device_id, "command": command, "files": {}, "heads": {}}
+        snapshot["instance"] = verify_instance(self.moonraker_url, self.printer_cfg, [self.klipper_path, self.kalico_path])
+        for directory in self._profile_paths():
+            for file in sorted(path(directory).rglob("*.yaml")):
+                snapshot["files"][str(file)] = digest(file)
+        devices = path(self.devices_path)
+        snapshot["files"][str(devices)] = digest(devices) if devices.is_file() else None
+        discovery = self.repo_path / "discovery.json"
+        if discovery.exists():
+            inventory = json.loads(discovery.read_text())
+            row = next((row for row in inventory.get("devices", []) if row.get("id") == device_id), {})
+            snapshot["identity"] = {key: row.get(key) for key in (
+                "id", "transport", "serial", "canbus_uuid", "can_interface", "detected_chip", "confirmed_profile", "firmware_version")}
+            if row.get("transport") == "can":
+                snapshot["can_bitrate"] = interface_bitrate(row.get("can_interface"))
+        if "--dfu-device-id" in command and "--usb-bootloader" not in command:
+            from .dfu_target import select_dfu_port, DFU_ID
+            selected = command[command.index("--dfu-device-id") + 1]
+            identity = DFU_ID.fullmatch(selected)
+            if not identity:
+                raise ValueError("Select a currently connected DFU/BOOTSEL device.")
+            # The identifier contains bus, device, vendor and product, in that order.
+            parts = selected.split("_")
+            snapshot["usb_port"] = select_dfu_port(selected, f"{parts[-2]}:{parts[-1]}")
+        if "--usb-bootloader" in command:
+            from .cartographer_usb import usb_port
+            serial = command[command.index("--usb-bootloader") + 1]
+            snapshot["usb_port"] = str(usb_port(str(Path("/dev/serial/by-id") / serial)))
+            if not snapshot["usb_port"]:
+                raise ValueError("The selected USB bootloader physical port cannot be verified.")
+        if "--artifact-manifest" in command:
+            from .manifest_safety import artifact_path
+            from .path_safety import device_directory
+            manifest = contained_path(path(self.build_root), path(command[command.index("--artifact-manifest") + 1]))
+            data = json.loads(manifest.read_text())
+            snapshot["files"][str(manifest)] = digest(manifest)
+            for key in ("path", "elf_path"):
+                file = artifact_path(path(data.get("artifact", {}).get(key, "")), device_directory(path(self.build_root), device_id), path(self.artifact_root))
+                snapshot["files"][str(file)] = digest(file)
+            source = path(data.get("firmware_source", {}).get("path", ""))
+            if source not in {path(self.klipper_path), path(self.kalico_path)}:
+                raise ValueError("Artifact refers to an unconfigured firmware source.")
+        if action.startswith("cartographer"):
+            from .cartographer import load_firmware_catalog
+            from .path_safety import vendor_firmware_path
+            vendor_root = path(self.cartographer_firmware_path)
+            catalog = vendor_root / "firmware_list.csv"
+            if catalog.exists():
+                snapshot["files"][str(catalog)] = digest(catalog)
+                selected_version = command[command.index("--firmware-version") + 1] if "--firmware-version" in command else None
+                for entry in load_firmware_catalog(catalog):
+                    if selected_version and entry.firmware_version.strip().removeprefix('v') == selected_version.strip().removeprefix('v'):
+                        file = vendor_firmware_path(vendor_root, entry.path)
+                        snapshot["files"][str(file)] = digest(file)
+            for file in vendor_root.rglob("*deployer*.bin"):
+                file = contained_path(vendor_root, file)
+                snapshot["files"][str(file)] = digest(file)
+            if action == "cartographer_usb_to_can" and "--phase" in command and command[command.index("--phase") + 1] == "deploy_katapult":
+                deployer = vendor_firmware_path(vendor_root, "v4/katapult-deployer/katapult_deployer_v4_CAN_1M.bin")
+                snapshot["files"][str(deployer)] = digest(deployer)
+        for directory in (self.klipper_path, self.kalico_path, self.katapult_path, self.cartographer_firmware_path):
+            root = path(directory)
+            if root.exists():
+                head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10, check=False)
+                if head.returncode != 0:
+                    raise ValueError(f"Firmware source is not an identifiable Git checkout: {root}")
+                snapshot["heads"][str(root)] = head.stdout.strip()
+        return snapshot
 
     async def _run_cached_operation(self, operation: dict[str, Any], command: list[str]) -> None:
         operation["status"] = "running"
         write_operation(self.cache_path, operation)
+        lock_context = None
         try:
             async with self.operation_lock:
                 lock_actions = {"switch_firmware_ref", "build", "flash", "legacy_update", "cartographer_flash",
                                 "cartographer_usb_to_can", "cartographer_dfu_flash", "dfu_flash"}
                 with aldis_operation_lock() if operation["action"] in lock_actions else nullcontext():
+                    if operation["action"] in lock_actions:
+                        lock_context = _operation_lock_owned.set(True)
+                    if operation.get("confirmed_plan"):
+                        snapshot = await asyncio.to_thread(self._flash_plan_snapshot, operation["action"], operation["device_id"], command)
+                        if self.confirmed_plans.fingerprint(snapshot) != operation["confirmed_plan"]:
+                            raise ValueError("Confirmed flash inputs changed before execution. No firmware was written; review a new plan.")
+                    if operation["action"] in lock_actions - {"build"}:
+                        from .flash_firmware import service_was_active
+                        operation["prior_klipper_state"] = "active" if await asyncio.to_thread(service_was_active) else "inactive"
+                        operation["phase"] = "preflight"
+                        write_operation(self.cache_path, operation)
                     if operation["action"] in lock_actions - {"build"}:
                         await self._ensure_not_printing()
                     if operation["action"] == "legacy_update":
@@ -769,6 +979,9 @@ class MCUUpdateManagerComponent:
             raise
         except Exception as exc:
             finish_operation(self.cache_path, operation, status="failed", error=str(exc))
+        finally:
+            if lock_context is not None:
+                _operation_lock_owned.reset(lock_context)
 
     async def _run_legacy_update(self, operation: dict[str, Any], command: list[str]) -> dict[str, Any]:
         device_id = str(operation["device_id"])
@@ -802,7 +1015,7 @@ class MCUUpdateManagerComponent:
         flash_command = [*self._base_command(), "flash-firmware", "--device", device_id,
                          "--devices-path", self.devices_path, "--discovery-json", str(self.repo_path / "discovery.json"),
                          *self._profile_args(), "--katapult-path", self.katapult_path,
-                         "--artifact-manifest", str(manifest), "--moonraker-url", self.moonraker_url, "--execute"]
+                         "--artifact-manifest", str(manifest), "--moonraker-url", self.moonraker_url, "--execute", *self._flash_location_args()]
         return await self._run_json(flash_command)
 
     async def close(self) -> None:
@@ -814,7 +1027,8 @@ class MCUUpdateManagerComponent:
 
 
 def sanitize_path_part(value: str) -> str:
-    return "".join(char if char.isalnum() or char in ("-", "_", ".") else "_" for char in value)
+    from .prepare_build import sanitize_path_part as safe_part
+    return safe_part(value)
 
 
 def query_running_host_version(moonraker_url: str) -> str | None:
@@ -837,8 +1051,8 @@ def source_supports_embedded_config(path: str | None) -> bool:
 def operation_result_status(result: dict[str, Any]) -> str:
     nested = result.get("flash") if isinstance(result.get("flash"), dict) else None
     nested = nested or (result.get("build") if isinstance(result.get("build"), dict) else None)
-    status = str((nested or {}).get("status") or result.get("status") or "ok")
-    return status if status in {"ok", "failed", "blocked", "interrupted", "cancelled"} else "ok"
+    status = str((nested or {}).get("status") or result.get("status") or "")
+    return status if status in {"ok", "failed", "blocked", "interrupted", "cancelled"} else "failed"
 
 
 def operation_result_error(result: dict[str, Any]) -> str | None:

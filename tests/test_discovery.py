@@ -43,7 +43,9 @@ class DiscoveryTest(unittest.TestCase):
     def test_usb_bridge_verification_uses_katapult_query(self):
         steps = usb_make_flash_steps({'artifact': {'path': '/tmp/firmware.bin'}}, '/home/pi/katapult/scripts/flashtool.py', 'can0', 'abc123')
         command = next(step['command'] for step in steps if step['id'] == 'verify_klipper')
-        self.assertEqual(command, 'python3 /home/pi/katapult/scripts/flashtool.py -i can0 -q')
+        from mcu_update_manager.flash_firmware import split_command
+        from mcu_update_manager.tool_runtime import firmware_python
+        self.assertEqual(split_command(command), [firmware_python(), '/home/pi/katapult/scripts/flashtool.py', '-i', 'can0', '-q'])
 
     def test_query_missing_python_dependency_fails_without_retry(self):
         result = {'flash': {'steps': [{'id': 'verify_klipper', 'status': 'pending'}]}}
@@ -640,6 +642,8 @@ class DiscoveryTest(unittest.TestCase):
                         "CONFIG_MACH_STM32H723=y",
                         "CONFIG_STM32_FLASH_START_20000=y",
                         "CONFIG_STM32_CLOCK_REF_25M=y",
+                        "CONFIG_MACH_STM32=y",
+                        "CONFIG_LOW_LEVEL_OPTIONS=y",
                         "CONFIG_STM32_USBCANBUS_PA11_PA12=y",
                         "CONFIG_USBCANBUS=y",
                         "CONFIG_STM32_CMENU_CANBUS_PD0_PD1=y",
@@ -713,6 +717,9 @@ class DiscoveryTest(unittest.TestCase):
                         "CONFIG_STM32_FLASH_START_2000=y",
                         "CONFIG_CLOCK_REF_FREQ=8000000",
                         "CONFIG_CANSERIAL=y",
+                        "CONFIG_MACH_STM32=y",
+                        "CONFIG_LOW_LEVEL_OPTIONS=y",
+                        "CONFIG_STM32_CLOCK_REF_8M=y",
                         "CONFIG_CANBUS=y",
                         "CONFIG_CAN_UUID_USE_CHIPID=y",
                         "CONFIG_STM32_MMENU_CANBUS_PB12_PB13=y",
@@ -770,9 +777,11 @@ class DiscoveryTest(unittest.TestCase):
                         },
                         "profile": {
                             "id": "btt_ebb36_gen2_can",
+                            "digest": __import__("hashlib").sha256(Path(next(p.path for p in profiles if p.id == "btt_ebb36_gen2_can")).read_bytes()).hexdigest(),
                         },
                         "artifact": {
                             "path": str(artifact),
+                            "sha256": __import__("hashlib").sha256(artifact.read_bytes()).hexdigest(),
                         },
                     }
                 ),

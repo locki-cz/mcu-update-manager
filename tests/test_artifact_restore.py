@@ -11,7 +11,13 @@ from mcu_update_manager.status import artifact_history_for_device
 
 
 class ArtifactRestoreTest(unittest.TestCase):
-    def test_successful_flash_keeps_independent_last_good_copy(self) -> None:
+    def test_unverified_transfer_cannot_be_promoted(self) -> None:
+        with TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "full-image verification"):
+                mark_last_good_artifact(Path(tmp), {"flash": {"verification": "transfer_only"}})
+            self.assertFalse((Path(tmp) / "last-good-artifact.json").exists())
+
+    def test_full_image_verified_flash_keeps_independent_last_good_copy(self) -> None:
         with TemporaryDirectory() as tmp:
             root = Path(tmp) / "builds" / "ebb"
             build = root / "current"
@@ -31,7 +37,7 @@ class ArtifactRestoreTest(unittest.TestCase):
                     "artifact": {"path": str(firmware), "sha256": digest, "size": firmware.stat().st_size},
                     "manifest_checks": {"manifest": str(manifest)},
                 },
-                "flash": {"completed_at": "2026-09-28T10:00:00Z"},
+                "flash": {"verification": "full_image", "completed_at": "2026-09-28T10:00:00Z"},
             })
             firmware.write_bytes(b"newer build")
             record = json.loads((root / "last-good-artifact.json").read_text())

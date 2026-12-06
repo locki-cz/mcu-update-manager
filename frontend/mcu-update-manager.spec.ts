@@ -21,6 +21,52 @@ function response(payload: unknown, status = 200) {
     return new Response(JSON.stringify(payload), { status })
 }
 
+describe('backend compatibility gate', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('never sends a mutation to an incompatible backend', async () => {
+        const fetch = vi.fn().mockResolvedValue(response({ result: { api_version: 1 } }))
+        vi.stubGlobal('fetch', fetch)
+        await expect(panel().fetchApi('/machine/mcu-update-manager/flash', { method: 'POST', body: '{}' })).rejects.toThrow('matching')
+        expect(fetch).toHaveBeenCalledTimes(1)
+        expect(fetch.mock.calls[0][0]).toBe('/machine/mcu-update-manager/protocol')
+    })
+
+    it('binds mutations to the current backend protocol', async () => {
+        const fetch = vi.fn()
+            .mockResolvedValueOnce(response({ result: { api_version: 2 } }))
+            .mockResolvedValueOnce(response({ result: { status: 'queued' } }))
+        vi.stubGlobal('fetch', fetch)
+        await panel().fetchApi('/machine/mcu-update-manager/flash', { method: 'POST', body: JSON.stringify({ device_id: 'mcu' }) })
+        expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ device_id: 'mcu', protocol_version: 2 })
+    })
+
+    it('sends a single-use plan token only after the user confirms the server plan', async () => {
+        const fetch = vi.fn()
+            .mockResolvedValueOnce(response({ result: { api_version: 2 } }))
+            .mockResolvedValueOnce(response({ result: { status: 'confirmation_required', confirmation_token: 'bound-token', summary: 'Board mcu, image abc' } }))
+            .mockResolvedValueOnce(response({ result: { api_version: 2 } }))
+            .mockResolvedValueOnce(response({ result: { status: 'queued' } }))
+        vi.stubGlobal('fetch', fetch)
+        const vm = panel()
+        const confirm = vi.spyOn(vm, 'confirmAction').mockResolvedValue(true)
+        await vm.fetchApi('/machine/mcu-update-manager/flash', { method: 'POST', body: JSON.stringify({ device_id: 'mcu' }) })
+        expect(confirm).toHaveBeenCalledWith('Board mcu, image abc')
+        expect(JSON.parse(fetch.mock.calls[3][1].body).confirmation_token).toBe('bound-token')
+    })
+
+    it('cancelling the server plan never starts a flash', async () => {
+        const fetch = vi.fn()
+            .mockResolvedValueOnce(response({ result: { api_version: 2 } }))
+            .mockResolvedValueOnce(response({ result: { status: 'confirmation_required', confirmation_token: 'bound-token', summary: 'Plan' } }))
+        vi.stubGlobal('fetch', fetch)
+        const vm = panel()
+        vi.spyOn(vm, 'confirmAction').mockResolvedValue(false)
+        expect(await vm.fetchApi('/machine/mcu-update-manager/flash', { method: 'POST', body: '{}' })).toEqual({ status: 'cancelled' })
+        expect(fetch).toHaveBeenCalledTimes(2)
+    })
+})
+
 const discovery = { devices: [{ id: 'ebb', transport: 'can' }] }
 
 describe('Aldis downgrade', () => {

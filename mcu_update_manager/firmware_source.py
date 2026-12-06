@@ -8,6 +8,27 @@ import re
 import subprocess
 import time
 from urllib.request import urlopen
+from urllib.parse import urlsplit, urlunsplit
+
+
+def redact_remote_url(value: str) -> str:
+    text = value.strip()
+    if "://" not in text:
+        return text
+    try:
+        parsed = urlsplit(text)
+        host = parsed.hostname or ""
+        if ":" in host:
+            host = f"[{host}]"
+        if parsed.port:
+            host += f":{parsed.port}"
+        return urlunsplit((parsed.scheme, host, parsed.path, "", ""))
+    except ValueError:
+        return "[invalid remote URL redacted]"
+
+
+def redact_git_message(value: str) -> str:
+    return re.sub(r'''[A-Za-z][A-Za-z0-9+.-]*://[^\s<>"']+''', lambda match: redact_remote_url(match[0]), value)
 
 
 @dataclass
@@ -49,7 +70,7 @@ def inspect_firmware_repo(options: FirmwareRepoOptions) -> dict[str, Any]:
     if options.refresh:
         fetch_result = run_git(root, ["fetch", "--tags", "--prune"])
 
-    describe = run_git(root, ["describe", "--tags", "--always", "--dirty"])
+    describe = run_git(root, ["describe", "--tags", "--always", "--long", "--dirty"])
     branch = run_git(root, ["branch", "--show-current"])
     head = run_git(root, ["rev-parse", "--short=12", "HEAD"])
     full_head = run_git(root, ["rev-parse", "HEAD"])
@@ -80,7 +101,7 @@ def inspect_firmware_repo(options: FirmwareRepoOptions) -> dict[str, Any]:
         "branch": branch.stdout.strip() if branch.ok else None,
         "head": head.stdout.strip() if head.ok else None,
         "full_head": full_head.stdout.strip() if full_head.ok else None,
-        "remote": remote_url.stdout.strip() if remote_url.ok else None,
+        "remote": redact_remote_url(remote_url.stdout) if remote_url.ok else None,
         "upstream": upstream.stdout.strip() if upstream.ok else None,
         "return_branch": return_branch,
         "return_upstream": tracking.stdout.strip() if tracking and tracking.ok else None,
@@ -91,7 +112,7 @@ def inspect_firmware_repo(options: FirmwareRepoOptions) -> dict[str, Any]:
             **update_info,
             "refreshed": options.refresh,
             "refresh_status": fetch_result.returncode if fetch_result else None,
-            "refresh_error": fetch_result.stderr.strip() if fetch_result and not fetch_result.ok else None,
+            "refresh_error": redact_git_message(fetch_result.stderr.strip()) if fetch_result and not fetch_result.ok else None,
         },
     }
 
@@ -173,16 +194,18 @@ def switch_firmware_ref(
         result["comparison"] = compare_revisions(root, str(target["checkout_ref"]))
         return result
 
-    if restart_host:
-        try:
-            if expected_current or expected_selected:
-                now = compare_revisions(root, str(target["checkout_ref"]))
-                if now["current"] != expected_current or now["selected"] != expected_selected:
-                    raise ValueError("The source or selected revision changed after confirmation. Review the changes again.")
+    try:
+        now = compare_revisions(root, str(target["checkout_ref"]))
+        if expected_current or expected_selected:
+            if now["current"] != expected_current or now["selected"] != expected_selected:
+                raise ValueError("The source or selected revision changed after confirmation. Review the changes again.")
+        selected_commit = now["selected"]
+        result["target"]["commit"] = selected_commit
+        if restart_host:
             verify_host_preflight(root, moonraker_url)
-        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
-            result.update(status="blocked", message=str(exc))
-            return result
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+        result.update(status="blocked", message=str(exc))
+        return result
 
     checkout_error = None
     start_error = None
@@ -191,16 +214,27 @@ def switch_firmware_ref(
         if restart_host:
             stop_requested = True
             service_command("stop")
-        checkout = run_git(root, ["checkout", str(target["checkout_ref"])])
+        checkout_target = str(target["checkout_ref"]) if target.get("kind") == "branch" else selected_commit
+        checkout = run_git(root, ["checkout", checkout_target])
         if not checkout.ok:
             checkout_error = checkout.stderr.strip() or checkout.stdout.strip() or "Git checkout failed"
+        elif run_git(root, ["rev-parse", "HEAD"]).stdout.strip() != selected_commit:
+            # A local branch may have moved during checkout. Restore the reviewed commit.
+            restored = run_git(root, ["checkout", "--detach", selected_commit])
+            checkout_error = ("The selected branch moved during checkout; restored the reviewed commit in detached mode."
+                              if restored.ok else "The selected branch moved and the reviewed commit could not be restored.")
     except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
         checkout_error = str(exc)
     finally:
         if stop_requested:
             try:
+                final_head = run_git(root, ["rev-parse", "HEAD"])
+                final_dirty = run_git(root, ["status", "--porcelain", "--untracked-files=no"])
+                if (not final_head.ok or final_head.stdout.strip() not in {now["current"], selected_commit}
+                        or not final_dirty.ok or final_dirty.stdout.strip()):
+                    raise ValueError("The source changed unexpectedly. Klipper was left stopped; inspect the repository before starting it.")
                 service_command("start")
-            except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
                 start_error = str(exc)
     if checkout_error or start_error:
         result["status"] = "failed"
@@ -257,7 +291,7 @@ def service_command(action: str) -> None:
 
 def verify_running_host(root: Path, base_url: str, timeout: int = 45) -> dict[str, Any]:
     head = run_git(root, ["rev-parse", "HEAD"])
-    describe = run_git(root, ["describe", "--tags", "--always"])
+    describe = run_git(root, ["describe", "--tags", "--always", "--long"])
     if not head.ok or not describe.ok:
         raise RuntimeError("Could not identify the selected host revision")
     deadline = time.monotonic() + timeout

@@ -9,12 +9,14 @@ import shutil
 import subprocess
 import threading
 import time
+import shlex
 from urllib.parse import quote
 from urllib.request import urlopen
 
 from .flash_plan import create_flash_plan, load_manifest
 from .flash_plan import file_sha256
 from .io_utils import atomic_write_json
+from .can_safety import require_device_bitrate
 
 
 def flash_firmware(
@@ -27,7 +29,14 @@ def flash_firmware(
     artifact_manifest: str | Path | None = None,
     execute: bool = False,
     moonraker_url: str = "http://127.0.0.1:7125",
+    build_root: str | Path = "builds",
+    artifact_root: str | Path = "artifacts",
+    klipper_path: str = "~/klipper",
+    kalico_path: str = "~/kalico",
 ) -> dict[str, Any]:
+    if execute:
+        from .manifest_safety import validate_manifest
+        validate_manifest(artifact_manifest, device_id, build_root, artifact_root, (klipper_path, kalico_path))
     try:
         plan = create_flash_plan(
             device_id=device_id,
@@ -52,6 +61,9 @@ def flash_firmware(
             "started_at": None,
             "completed_at": None,
             "status": "planned",
+            "transfer_completed": False,
+            "booted": None,
+            "runtime_handshake_verified": False,
         },
     }
 
@@ -71,12 +83,25 @@ def flash_firmware(
     initialise_steps(result, plan.get("steps", []), flash_result)
 
     stopped_klipper = False
+    was_active = False
     try:
         validate_preflight(plan)
         device = plan["device"]
+        manifest = load_manifest(artifact_manifest)
+        require_device_bitrate(device, (manifest or {}).get("build", {}).get("can_bitrate"))
         uuid = str(device.get("canbus_uuid") or "")
+        flash_method = str(plan.get("profile", {}).get("flash_method") or "")
+        bridge_port = None
+        if flash_method == "usb_katapult_or_make_flash":
+            from .can_safety import bridge_usb_port
+            bridge_port = bridge_usb_port(device.get("can_interface"))
         existing_katapult = set(Path("/dev/serial/by-id").glob("usb-katapult*"))
 
+        was_active = service_was_active()
+        stopped_klipper = was_active
+        result["flash"]["prior_klipper_state"] = "active" if was_active else "inactive"
+        result["flash"]["service_stop_requested"] = True
+        write_result(flash_result, result)
         run_step(
             result,
             flash_result,
@@ -86,7 +111,6 @@ def flash_firmware(
             timeout=60,
         )
         require_service_state("klipper", "inactive", flash_log)
-        stopped_klipper = True
 
         flash_method = str(plan.get("profile", {}).get("flash_method") or "")
         if flash_method == "can_katapult":
@@ -96,7 +120,7 @@ def flash_firmware(
         elif flash_method == "usb_katapult_or_make_flash":
             run_step(result, flash_result, "enter_katapult", command_words(plan, "enter_katapult"), flash_log, timeout=90)
             katapult_serial = run_wait_usb_katapult_step(result, flash_result, flash_log,
-                                                         timeout=45, existing=existing_katapult)
+                                                         timeout=45, existing=existing_katapult, port=bridge_port)
             updated_flash_command = replace_usb_katapult_placeholder(plan, katapult_serial)
             update_step_command(plan, "flash_firmware", updated_flash_command)
             update_step_command(result, "flash_firmware", updated_flash_command)
@@ -107,37 +131,57 @@ def flash_firmware(
             flash_command = command_words(plan, "flash_firmware")
             output = run_step(result, flash_result, "flash_firmware", flash_command, flash_log,
                      timeout=240, cwd=Path(str(plan["firmware_source"]["path"])))
+            if "File downloaded successfully" not in output:
+                raise RuntimeError("The USB flasher did not confirm a completed download.")
+            result["flash"]["transfer_completed"] = True
             needs_runtime_verification = is_flash_usb_leave_error(flash_command, output)
             run_step(result, flash_result, "verify_usb", command_words(plan, "verify_usb"), flash_log, timeout=5, retries=22)
         else:
-            run_step(result, flash_result, "flash_firmware", command_words(plan, "flash_firmware"), flash_log, timeout=240)
+            if flash_method in {"can_katapult", "usb_katapult_or_make_flash"}:
+                command = command_words(plan, "flash_firmware")
+                if "-f" not in command:
+                    raise ValueError("Missing Katapult firmware command.")
+                if flash_method == "can_katapult":
+                    status_command = command[:command.index("-f")] + ["-u", uuid, "-s"]
+                else:
+                    from .cartographer_usb import usb_port
+                    if usb_port(katapult_serial) != bridge_port:
+                        raise ValueError("The selected USB-CAN bridge physical port changed before flashing.")
+                    status_command = command[:command.index("-f")] + ["-d", katapult_serial, "-s"]
+                report = run_logged(status_command, flash_log, timeout=30)
+                verify_can_image_address(report, manifest)
+            output = run_step(result, flash_result, "flash_firmware", command_words(plan, "flash_firmware"), flash_log, timeout=240)
+            if "Verification Complete" not in output or "Programming Complete" not in output:
+                raise RuntimeError("Katapult did not confirm programming and verification.")
+            result["flash"]["transfer_completed"] = True
             run_verify_application_step(result, flash_result, "verify_klipper",
                                         command_words(plan, "verify_klipper"), flash_log, uuid, "klipper")
+            result["flash"]["booted"] = True
+            result["flash"]["booted_evidence"] = "CAN application query; not a full Klipper handshake"
 
-        run_step(
-            result,
-            flash_result,
-            "start_klipper",
-            ["sudo", "-n", "systemctl", "start", "klipper"],
-            flash_log,
-            timeout=60,
-        )
-        require_service_state("klipper", "active", flash_log)
+        if was_active:
+            run_step(
+                result, flash_result, "start_klipper",
+                ["sudo", "-n", "systemctl", "start", "klipper"], flash_log, timeout=60,
+            )
+            require_service_state("klipper", "active", flash_log)
+        else:
+            result["flash"]["service_restored"] = "left_inactive"
         stopped_klipper = False
         if needs_runtime_verification:
+            if not was_active:
+                raise RuntimeError("DFU exit could not be verified while Klipper is stopped; it was left stopped as before.")
             result["flash"]["steps"].append({"id": "verify_runtime", "label": "Verify MCU firmware in Klipper", "status": "pending"})
             write_result(flash_result, result)
             verify_usb_runtime(result, flash_result, flash_log, moonraker_url, load_manifest(artifact_manifest))
+            result["flash"]["booted"] = True
+            result["flash"]["booted_evidence"] = "Reported USB runtime version/chip; not a full build-identity verification"
             result["flash"]["warning"] = "DFU leave returned an error after download; USB and running firmware version were verified, but flash contents were not read back."
         result["status"] = "ok"
         result["flash"]["status"] = "ok"
         result["flash"]["completed_at"] = now_iso()
-        if not needs_runtime_verification:
-            try:
-                mark_last_good_artifact(flash_dir, result)
-            except (OSError, RuntimeError) as backup_error:
-                result["flash"]["backup_warning"] = str(backup_error)
-                append_log(flash_log, f"\n# Last-good backup failed: {backup_error}\n")
+        result["flash"]["verification"] = "transfer_only"
+        result["flash"]["warning"] = "Transfer completed. Full running build identity has not been verified; this artifact was not promoted to last-good."
         finish_steps(result, "ok")
     except Exception as exc:
         result["flash"]["status"] = "failed"
@@ -156,6 +200,15 @@ def flash_firmware(
         atomic_write_json(flash_result, result)
 
     return result
+
+
+def service_was_active() -> bool:
+    state = subprocess.run(["systemctl", "is-active", "klipper"], capture_output=True, text=True, timeout=10, check=False)
+    if state.returncode == 0 and state.stdout.strip() == "active":
+        return True
+    if state.returncode == 3 and state.stdout.strip() == "inactive":
+        return False
+    raise RuntimeError("Cannot determine the prior Klipper service state; flash was not started.")
 
 
 def failed_before_plan(device_id: str, artifact_manifest: str | Path | None, execute: bool, exc: Exception) -> dict[str, Any]:
@@ -190,6 +243,33 @@ def write_preflight_failure(result: dict[str, Any]) -> None:
     write_result(flash_result, result)
 
 
+def verify_can_image_address(report, manifest):
+    from .dfu_flash import verify_stm32_image
+    settings = (manifest or {}).get("build", {}).get("settings", {})
+    artifact = (manifest or {}).get("artifact", {})
+    cpu = str(settings.get("processor", "")).lower()
+    from .hardware_options import PROCESSORS
+    processor = PROCESSORS.get(cpu.upper(), {})
+    chips = processor.get("chips", [processor.get("chip")])
+    model = re.search(r"^MCU type:\s*(\w+)", report, re.M | re.I)
+    address = re.search(r"^Application Start:\s*(0x[0-9a-f]+)", report, re.M | re.I)
+    offsets = {"8KiB": 8192, "16KiB": 16384, "32KiB": 32768, "64KiB": 65536, "128KiB": 131072}
+    offset = settings.get("bootloader_offset")
+    architecture = settings.get("architecture")
+    if (not model or not cpu or model[1].lower() not in chips or not address
+            or offset not in offsets or architecture not in {"stm32", "rp2040"}
+            or "Katapult Connected" not in report or "Status Request Complete" not in report):
+        raise ValueError("Katapult processor or application address cannot be verified against this artifact.")
+    base = 0x08000000 if architecture == "stm32" else 0x10000000
+    expected = base + offsets[offset]
+    if int(address[1], 16) != expected:
+        raise ValueError("Katapult application start does not match the firmware link address.")
+    elf = Path(artifact.get("elf_path") or "")
+    if not artifact.get("elf_sha256") or not elf.is_file() or file_sha256(elf) != artifact["elf_sha256"]:
+        raise ValueError("Missing or changed ELF; rebuild firmware before flashing.")
+    verify_stm32_image(elf, Path(artifact["path"]), expected, flash_end=base + 0x200000)
+
+
 def validate_preflight(plan: dict[str, Any]) -> None:
     preflight = plan.get("preflight", {})
     katapult = preflight.get("katapult", {})
@@ -219,7 +299,8 @@ def command_words(plan: dict[str, Any], step_id: str) -> list[str]:
 def replace_usb_katapult_placeholder(plan: dict[str, Any], katapult_serial: str) -> str:
     for step in plan.get("steps", []):
         if step.get("id") == "flash_firmware":
-            return str(step.get("command", "")).replace("<usb-katapult-serial>", katapult_serial)
+            words = split_command(str(step.get("command", "")))
+            return shlex.join([katapult_serial if word == "<usb-katapult-serial>" else word for word in words])
     raise ValueError("Flash step not found: flash_firmware")
 
 
@@ -233,12 +314,12 @@ def update_step_command(result: dict[str, Any], step_id: str, command: str) -> N
 
 
 def run_wait_usb_katapult_step(result: dict[str, Any], metadata_path: Path, log_path: Path, *, timeout: int,
-                               existing: set[Path] | None = None) -> str:
+                               existing: set[Path] | None = None, port: Path | None = None) -> str:
     step_id = "wait_usb_katapult"
     mark_step(result, step_id, "running", attempt=1, attempts=1)
     write_result(metadata_path, result)
     try:
-        serial = wait_for_usb_katapult(log_path, timeout=timeout, existing=existing)
+        serial = wait_for_usb_katapult(log_path, timeout=timeout, existing=existing, port=port)
     except Exception:
         mark_step(result, step_id, "failed", attempt=1, attempts=1)
         write_result(metadata_path, result)
@@ -250,16 +331,17 @@ def run_wait_usb_katapult_step(result: dict[str, Any], metadata_path: Path, log_
     return serial
 
 
-def wait_for_usb_katapult(log_path: Path, *, timeout: int, existing: set[Path] | None = None) -> str:
+def wait_for_usb_katapult(log_path: Path, *, timeout: int, existing: set[Path] | None = None, port: Path | None = None) -> str:
+    if port is None:
+        raise ValueError("The original USB-CAN bridge physical port is required.")
+    from .cartographer_usb import select_on_port
     serial_dir = Path("/dev/serial/by-id")
     deadline = time.monotonic() + timeout
     append_log(log_path, "\n# Waiting for /dev/serial/by-id/usb-katapult* after CAN bootloader reset.\n")
     while time.monotonic() < deadline:
         matches = sorted(set(serial_dir.glob("usb-katapult*")) - (existing or set())) if serial_dir.exists() else []
-        if len(matches) > 1:
-            raise RuntimeError("Multiple new USB Katapult devices appeared; cannot identify the selected mainboard.")
-        if matches:
-            serial = str(matches[0])
+        serial = select_on_port(matches, port)
+        if serial:
             append_log(log_path, f"Found USB Katapult device: {serial}\n")
             return serial
         time.sleep(1)
@@ -271,7 +353,7 @@ def wait_for_usb_katapult(log_path: Path, *, timeout: int, existing: set[Path] |
 
 
 def split_command(command: str) -> list[str]:
-    return command.split()
+    return shlex.split(command)
 
 
 def initialise_steps(result: dict[str, Any], planned_steps: list[dict[str, Any]], metadata_path: Path) -> None:
@@ -530,6 +612,8 @@ def reset_log(log_path: Path, result: dict[str, Any]) -> None:
 
 
 def mark_last_good_artifact(flash_dir: Path, result: dict[str, Any]) -> None:
+    if result.get("flash", {}).get("verification") != "full_image":
+        raise ValueError("An artifact cannot be promoted to last-good without full-image verification.")
     artifact = result.get("preflight", {}).get("artifact") or {}
     manifest = result.get("preflight", {}).get("manifest_checks") or {}
     device_id = result.get("device", {}).get("id")
@@ -573,6 +657,8 @@ def mark_last_good_artifact(flash_dir: Path, result: dict[str, Any]) -> None:
 
 
 def flash_output_dir(artifact_manifest: str | Path | None, device_id: str) -> Path:
+    from .path_safety import device_component, device_directory
+    device_component(device_id)
     if artifact_manifest:
         manifest_dir = Path(artifact_manifest).expanduser().resolve().parent
         if manifest_dir.parent.name == "history":
@@ -580,7 +666,7 @@ def flash_output_dir(artifact_manifest: str | Path | None, device_id: str) -> Pa
         if manifest_dir.name == "last-good":
             return manifest_dir.parent / "restore-last-good"
         return manifest_dir
-    return (Path("builds").expanduser() / device_id / "current").resolve()
+    return device_directory("builds", device_id) / "current"
 
 
 def now_iso() -> str:
