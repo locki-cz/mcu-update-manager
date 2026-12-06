@@ -22,6 +22,29 @@ def relative_name(name):
     return path
 
 
+def make_ui_readable(root, names):
+    """Publish only owned static UI files; never widen config or parent permissions."""
+    root = Path(root).resolve()
+    targets = []
+    directories = {root}
+    for name in names:
+        relative = relative_name(name)
+        if relative.name == 'config.json':
+            raise ValueError('The UI distribution must not own config.json.')
+        target = contained_path(root, root / str(relative))
+        if not target.is_file():
+            raise ValueError('An installed UI file is missing.')
+        targets.append(target)
+        for parent in target.parents:
+            if parent == root:
+                break
+            directories.add(parent)
+    for directory in directories:
+        directory.chmod(0o755)
+    for target in targets:
+        target.chmod(0o644)
+
+
 def record_ui_installation(root, backup, distribution, receipt):
     root = Path(root)
     files = {}
@@ -38,6 +61,7 @@ def record_ui_installation(root, backup, distribution, receipt):
             files[str(relative)] = sha256(target)
     if 'index.html' not in files:
         raise ValueError('UI distribution has no index.html.')
+    make_ui_readable(root, files)
     atomic_write_json(receipt, {'schema': 1, 'root': str(root.resolve()), 'archive_root': root.name,
                                'backup': str(Path(backup).resolve()), 'backup_sha256': sha256(backup),
                                'files': files})

@@ -40,12 +40,19 @@ def package(dist, output, frontend):
     if not (dist / 'index.html').is_file() or not (dist / 'assets').is_dir():
         raise ValueError('Build the production frontend first.')
     files = sorted(dist.rglob('*'))
+    def public_static_mode(member):
+        member.mode = 0o755 if member.isdir() else 0o644
+        member.uid = member.gid = 0
+        member.uname = member.gname = ''
+        return member
     with tarfile.open(output, 'w:gz') as archive:
         for file in files:
             if file.is_symlink():
                 raise ValueError('Symlinks are not allowed in a frontend build.')
+            if file.is_dir():
+                archive.add(file, arcname='./' + file.relative_to(dist).as_posix(), recursive=False, filter=public_static_mode)
             if file.is_file() and file.name not in {'config.json', MANIFEST}:
-                archive.add(file, arcname='./' + file.relative_to(dist).as_posix(), recursive=False)
+                archive.add(file, arcname='./' + file.relative_to(dist).as_posix(), recursive=False, filter=public_static_mode)
         data = json.dumps({'frontend': frontend, 'version': VERSIONS[frontend], 'api_version': 2}).encode()
         member = tarfile.TarInfo('./' + MANIFEST)
         member.size, member.mode = len(data), 0o644

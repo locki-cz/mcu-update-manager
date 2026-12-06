@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.2 Beta - 2026-12-06
+
+- Fix nginx **403 Forbidden** after UI installation with restrictive `umask 077`: publish only owned static UI files as `0644` and their directories as `0755`.
+- Preserve private `config.json`, printer configuration and directories outside the UI root. Keep the private umask for workers, backups and configuration.
+- Normalize frontend archive file/directory permissions across Windows/Linux builds; restore original UI permissions on installer rollback.
+- Add regression tests for archive modes and POSIX static-file publication. Fluidd still needs real-printer testing.
+
 ## v0.1.1 Beta - 2026-12-06
 
 - Reviewed all 34 external audit findings and added fixes, safeguards and regression tests. This is not a security certification; hardware/systemd validation remains pending. See [audit follow-up](docs/audit-follow-up.md).

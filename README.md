@@ -18,6 +18,7 @@ Keep backups and a recovery method ready.
 
 **v0.1.1:** code reviewed against all 34 external audit findings. Fluidd support
 has been added and **needs real-printer testing**. [Changes](CHANGELOG.md).
+**v0.1.2** fixes web-file permissions that could cause nginx 403 after installation.
 
 ## Quick start
 

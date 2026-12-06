@@ -9,7 +9,7 @@ import subprocess
 import tarfile
 
 import pytest
-from mcu_update_manager.ui_installation import record_ui_installation, prepare_ui_restore, restore_ui
+from mcu_update_manager.ui_installation import record_ui_installation, prepare_ui_restore, restore_ui, make_ui_readable
 
 
 def archive(path, files):
@@ -61,6 +61,30 @@ def test_newer_or_user_modified_ui_is_never_overwritten(tmp_path):
     with pytest.raises(ValueError, match='changed'):
         prepare_ui_restore(receipt, root, backups)
     assert (root / 'index.html').read_bytes() == b'later Mainsail version'
+
+
+@pytest.mark.skipif(os.name != 'posix', reason='POSIX permission bits are not preserved on Windows')
+def test_install_with_private_umask_publishes_only_static_ui(tmp_path):
+    root = tmp_path / 'mainsail'
+    (root / 'assets').mkdir(parents=True, mode=0o700)
+    for file in (root / 'index.html', root / 'assets/app.js', root / 'config.json'):
+        file.write_text('test')
+        file.chmod(0o600)
+    root.chmod(0o700)
+    parent_mode = tmp_path.stat().st_mode
+    make_ui_readable(root, ['index.html', 'assets/app.js'])
+    assert root.stat().st_mode & 0o777 == 0o755
+    assert (root / 'assets').stat().st_mode & 0o777 == 0o755
+    assert (root / 'index.html').stat().st_mode & 0o777 == 0o644
+    assert (root / 'assets/app.js').stat().st_mode & 0o777 == 0o644
+    assert (root / 'config.json').stat().st_mode & 0o777 == 0o600
+    assert tmp_path.stat().st_mode == parent_mode
+
+
+def test_permission_repair_refuses_to_publish_configuration(tmp_path):
+    (tmp_path / 'config.json').write_text('private')
+    with pytest.raises(ValueError, match='config.json'):
+        make_ui_readable(tmp_path, ['config.json'])
 
 
 def test_ui_backup_escape_and_archive_traversal_are_rejected(tmp_path):

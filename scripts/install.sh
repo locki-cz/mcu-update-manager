@@ -24,13 +24,13 @@ esac
 MOONRAKER_DIR=${MOONRAKER_DIR:-$HOME/moonraker}
 MOONRAKER_CONF=${MOONRAKER_CONF:-$HOME/printer_data/config/moonraker.conf}
 COMPONENT="$MOONRAKER_DIR/moonraker/components/mcu_update_manager.py"
-RELEASE_TAG=v0.1.1
+RELEASE_TAG=v0.1.2
 if [[ "$MCU_FRONTEND" == fluidd ]]; then
-    ASSET=fluidd-mcu-update-manager-v1.38.1-v0.1.1.tar.gz
-    UI_SHA256=d3cc403bb97fa798266d6d00e4d6d81e5c5ffdb8d9c369cdd820e7bbe60ef288
+    ASSET=fluidd-mcu-update-manager-v1.38.1-v0.1.2.tar.gz
+    UI_SHA256=cc91d535c55cf5454f10af002fa9d0beb779027fcefffeb7f1dd5e344eb83424
 else
-    ASSET=mainsail-mcu-update-manager-v2.19.0-v0.1.1.tar.gz
-    UI_SHA256=35633f819733d1ce4d19b008798c06a96469b6fd69fefeca33b9265e5ac494e3
+    ASSET=mainsail-mcu-update-manager-v2.19.0-v0.1.2.tar.gz
+    UI_SHA256=9f646afbb62eca5b1ed5de087545f9fa664654aafad5753d278ef1eb1b6915d8
 fi
 DOWNLOAD_URL="https://github.com/locki-cz/mcu-update-manager/releases/download/$RELEASE_TAG/$ASSET"
 USER_CONFIG="$HOME/printer_data/config/mcu-update-manager/mcu-update-manager.cfg"
@@ -292,7 +292,7 @@ finish_install() {
         elif [[ -L "$COMPONENT" && "$(readlink -f "$COMPONENT")" == "$REPO_DIR/moonraker_component_entry.py" ]]; then
             rm -f -- "$COMPONENT"
         fi
-        tar --no-same-owner -xzf "$backup_dir/mainsail-$stamp.tar.gz" -C "$(dirname "$MAINSAIL_DIR")"
+        tar --no-same-owner --same-permissions -xzf "$backup_dir/mainsail-$stamp.tar.gz" -C "$(dirname "$MAINSAIL_DIR")"
         rm -f -- "$USER_CONFIG"
         rm -f -- "$UI_RECEIPT"
         sudo -n systemctl restart moonraker

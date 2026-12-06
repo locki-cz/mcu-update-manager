@@ -22,6 +22,9 @@ def test_fluidd_bundle_identity_and_no_user_config(tmp_path):
     bundle.verify(output, 'fluidd', 'v1.38.1')
     with tarfile.open(output) as source:
         assert not any(m.name.endswith('config.json') for m in source.getmembers())
+        for member in source.getmembers():
+            assert member.mode == (0o755 if member.isdir() else 0o644)
+        assert any(m.isdir() and m.name.endswith('assets') for m in source.getmembers())
     with pytest.raises(ValueError, match='does not match'):
         bundle.verify(output, 'mainsail', 'v2.19.0')
     with pytest.raises(ValueError, match='does not match'):
