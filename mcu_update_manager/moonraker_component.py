@@ -12,7 +12,7 @@ from contextvars import ContextVar
 from contextlib import suppress
 from contextlib import nullcontext
 from urllib.parse import quote
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 from .io_utils import atomic_write_json
 from .custom_profiles import get_profile, is_custom_profile, profile_fields, save_custom_profile
@@ -65,6 +65,7 @@ class MCUUpdateManagerComponent:
             return
 
         self.server.register_endpoint("/machine/mcu-update-manager/protocol", ["GET"], self._handle_protocol)
+        self.server.register_endpoint("/machine/mcu-update-manager/history", ["GET"], self._handle_history)
         self.server.register_endpoint("/machine/mcu-update-manager/acknowledge_recovery", ["POST"], self._write_handler(self._handle_acknowledge_recovery))
 
         self.server.register_endpoint(
@@ -156,6 +157,23 @@ class MCUUpdateManagerComponent:
     async def _handle_protocol(self, _web_request: Any) -> dict[str, Any]:
         from .worker import worker_ready
         return {"api_version": 2, "worker_ready": worker_ready(self.cache_path)}
+
+    async def _handle_history(self, _web_request: Any) -> dict[str, Any]:
+        from .history import collect_history, record_aldis
+        def collect():
+            warning = ''
+            try:
+                body = json.dumps({'agent': 'aldis', 'method': 'status', 'arguments': None}).encode()
+                request = Request(self.moonraker_url.rstrip('/') + '/server/extensions/request',
+                                  data=body, headers={'Content-Type': 'application/json'})
+                with urlopen(request, timeout=3) as response:
+                    record_aldis(self.cache_path, json.load(response).get('result', {}))
+            except Exception:
+                warning = 'The latest Aldis run could not be collected; recorded history is still available.'
+            result = collect_history(self.cache_path)
+            result['warning'] = warning
+            return result
+        return await asyncio.to_thread(collect)
 
     async def _handle_acknowledge_recovery(self, request):
         operation = read_operation(self.cache_path)
@@ -850,6 +868,14 @@ class MCUUpdateManagerComponent:
             raise self.server.error("Another operation started while the plan was being checked.")
 
         operation = new_operation(action, device_id)
+        inventory = read_operation(self.repo_path / 'cache/last-status.json') or {}
+        devices = inventory.get('devices', [])
+        device = next((item for item in (devices if isinstance(devices, list) else [])
+                       if isinstance(item, dict) and item.get('id') == device_id), {})
+        ref_index = command.index('--firmware-ref') + 1 if '--firmware-ref' in command else 0
+        operation['history_context'] = {'before_version': device.get('firmware_version', ''),
+                                        'profile_id': device.get('confirmed_profile', ''),
+                                        'target_ref': command[ref_index] if ref_index and ref_index < len(command) else ''}
         if action in {"flash", "legacy_update", "dfu_flash", "cartographer_flash", "cartographer_dfu_flash", "cartographer_usb_to_can"}:
             operation["confirmed_plan"] = self.confirmed_plans.fingerprint(snapshot)
         operation["worker_command"] = command

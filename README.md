@@ -22,6 +22,12 @@ testing**. [Changes](CHANGELOG.md).
 
 ## Quick start
 
+**v0.2.0 Beta is in development:** the new standalone panel source is in
+[`web/`](web/README.md), with Devices, History, hardware profiles and settings.
+Its installer and migration are not released yet. The commands below still
+install the **v0.1.3 embedded panel**, not the new standalone application.
+Do not use them to migrate an existing installation to v0.2.0.
+
 Run over SSH on an **idle printer**, as your normal user:
 
 ```bash

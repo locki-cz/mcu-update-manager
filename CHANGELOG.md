@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.0 Beta - In Development
+
+- Add a standalone, responsive web application with Devices, History, Hardware profiles and Settings views, matching the Mainsail typography and using the supplied MCU icon.
+- Reuse existing confirmed flash plans, DFU/Katapult wizard, Aldis Update/Update All and saved-artifact workflows. Keep the legacy embedded panel source available.
+- Record completed MCU Manager operations and observed finished Aldis runs without executable job payloads. Do not invent missing historical versions or timestamps.
+- Add Moonraker login, same-origin authenticated requests, read-only demo, profile-issue drafts and persistent activity output.
+- **Not ready for printer deployment:** standalone installation, nginx/sidebar integration, migration of the old panel and release packaging remain pending. The existing installer still targets the v0.1.3 embedded panel. Real-printer validation is required.
+
 ## v0.1.3 Beta - 2026-12-07
 
 - Hide source-only catalog placeholders from hardware selection, while retaining saved selections for repair and preserving all profile IDs.

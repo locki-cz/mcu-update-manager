@@ -61,6 +61,12 @@ def finish_operation(
     operation["error"] = error
     operation["completed_at"] = now_iso()
     write_operation(path, operation)
+    try:
+        from .history import record_operation
+        record_operation(path, operation)
+    except (OSError, ValueError) as exc:
+        import logging
+        logging.warning('Could not retain MCU operation history: %s', exc)
     return operation
 
 

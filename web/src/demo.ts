@@ -1,0 +1,60 @@
+const previous = 'v2026.12.00-1'
+const target = 'v2026.12.00-3'
+const rows = [
+  ['mcu', 'Manta M8P V2.0 USB-CAN bridge', 'STM32H723', 'stm32h723xx', 'can', 'usb_to_canbus_bridge'],
+  ['ebb', 'BTT EBB36 Gen2', 'STM32G0B1', 'stm32g0b1xx', 'can', 'canbus'],
+  ['cartographer', 'Cartographer v4', 'STM32G431', 'stm32g431xx', 'can', 'canbus'],
+  ['ouroboros', "Isik's Tech Ouroboros USB", 'STM32H723', 'stm32h723xx', 'usb', 'usb'],
+]
+const profiles = rows.map(([id, name, processor, chip, transport, communication]) => ({
+  id, name, vendor: id === 'ouroboros' ? "Isik's Tech" : id === 'cartographer' ? 'Cartographer' : 'BigTreeTech',
+  family: id === 'mcu' ? 'mainboard' : 'toolhead', chips: [chip], transports: [transport],
+  verification: { ready: true, reasons: [] }, custom_template: id !== 'cartographer',
+  supports_klipper: id !== 'cartographer', supports_dfu: id !== 'cartographer', supports_katapult: id !== 'cartographer',
+  settings: { klipper: { architecture: 'stm32', processor, communication, clock_reference: '25MHz crystal',
+    bootloader_offset: '128KiB', can_rx_pin: 'PD0', can_tx_pin: 'PD1', can_bitrate: '1000000', usb_pins: 'PA11/PA12' },
+    katapult: { architecture: 'stm32', processor, communication: 'usb', application_start_offset: '128KiB' },
+    sources: ['https://canbus.esoterical.online/'] },
+  initial_flash: { dfu_vid_pid: '0483:df11', physical_steps: ['Use the BOOT procedure documented for this exact board revision.',
+    'Connect USB and scan for the DFU device.'], after_katapult_steps: ['Remove the BOOT jumper fitted for DFU, then reconnect the required interface.'] },
+  targets: [{ kind: 'katapult', communication: 'usb', label: 'Katapult (USB)' }],
+}))
+const devices = rows.map(([id, name, , chip, transport], index) => ({
+  id, name: id, detected_chip: chip, transport, firmware_version: id === 'cartographer' ? 'CARTOGRAPHER v4 6.2.0' : previous,
+  confirmed_profile: id, confirmed_by_user: true, confirmation_status: 'confirmed',
+  config_source: { file: 'printer.cfg', line: index * 3 + 1 }, can_interface: transport === 'can' ? 'can0' : undefined,
+  canbus_uuid: transport === 'can' ? `01234567890${index}` : undefined,
+  serial: transport === 'usb' ? '/dev/serial/by-id/usb-Klipper_demo-if00' : undefined,
+  actions: { can_build: true, can_flash: true, can_verify: true, vendor_managed: id === 'cartographer' },
+  artifact_history: id === 'cartographer' ? [] : [{ ref: 'saved-demo', label: previous, exists: true, created_at: '2026-12-06T18:42:00Z' }],
+  last_operation: id === 'ouroboros' ? { action: 'flash', status: 'ok', completed_at: '2026-12-06T18:42:13Z',
+    log_tail: '18:42:11  ouroboros: programming complete\n18:42:12  ouroboros: MCU reconnected\n18:42:13  Klipper service restored' } : undefined,
+}))
+const history = { scope: 'Illustrative data. No printer is connected in demo mode.', warning: '', events: [
+  { id: 'demo-all', source: 'aldis', action: 'update_all', status: 'ok', device_id: '', started_at: '2026-12-07T10:24:00',
+    completed_at: '', devices: ['mcu', 'ebb', 'ouroboros'].map(name => ({ name, status: 'updated', before_version: previous, target_version: target })),
+    messages: [{ device: 'mcu', message: 'Programming complete' }] },
+  { id: 'demo-host', source: 'manager', action: 'switch_firmware_ref', status: 'ok', device_id: '',
+    started_at: '2026-12-07T10:18:00', completed_at: '2026-12-07T10:19:00', before_version: previous, target_ref: target },
+  { id: 'demo-usb', source: 'manager', action: 'flash', status: 'ok', device_id: 'ouroboros',
+    started_at: '2026-12-06T18:42:00', completed_at: '2026-12-06T18:42:13', before_version: 'v2026.12.00-0', target_ref: previous },
+  { id: 'demo-fail', source: 'manager', action: 'flash', status: 'failed', device_id: 'ouroboros',
+    started_at: '2026-12-06T17:12:00', completed_at: '2026-12-06T17:12:45', error: 'USB reconnect timed out' },
+] }
+
+export function demoFetch(path: string, init?: RequestInit): Response {
+  const isStatus = path === '/server/extensions/request' && JSON.parse(String(init?.body || '{}')).method === 'status'
+  const method = init?.method?.toUpperCase() || 'GET'
+  if (!['GET', 'HEAD'].includes(method) && !(method === 'POST' && isStatus)) return new Response(JSON.stringify({ error: { message: 'Demo mode is read-only. No command was sent.' } }), { status: 403 })
+  let result: unknown = {}
+  if (path.includes('/mcu-update-manager/status')) result = { devices, profile_catalog: profiles, firmware_source: { ref: 'current', repositories: {
+    version_options: [{ kind: 'current', label: `Current (${target})`, value: 'current' }, { kind: 'branch', label: 'Branch main', value: 'main' }], update_available: false } }, discovery: { scanned_at: '2026-12-07T10:30:00Z' } }
+  else if (path.endsWith('/protocol')) result = { api_version: 2, worker_ready: true }
+  else if (path.endsWith('/history')) result = history
+  else if (path.endsWith('/operation')) result = { status: 'idle', job: null, operation: null }
+  else if (path === '/server/extensions/list') result = { agents: [{ name: 'aldis' }] }
+  else if (isStatus) result = { api_version: 1, host: { software_version: target }, blocker: null, run: null,
+    mcus: devices.map(device => ({ name: device.id === 'mcu' ? 'mcu' : `mcu ${device.id}`, state: device.id === 'cartographer' ? 'current' : 'update_available', actions: device.id === 'cartographer' ? [] : ['update'] })) }
+  else if (path.startsWith('/machine/mcu-update-manager/log')) result = { content: 'Demo log: programming complete; MCU reconnected.', filename: 'demo.log' }
+  return new Response(JSON.stringify({ result }), { status: 200 })
+}

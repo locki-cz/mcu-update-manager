@@ -25,7 +25,7 @@
             </v-tooltip>
         </template>
 
-        <v-card-text class="px-0 py-0 mcu-update-manager-list">
+        <v-card-text v-if="!workspace" class="px-0 py-0 mcu-update-manager-list">
             <v-row v-if="errorMessage" class="mt-0 mb-0">
                 <v-col class="px-6">
                     <v-alert class="mb-0" dense text type="error" border="left">
@@ -965,7 +965,7 @@
 </template>
 
 <script lang="ts">
-import { Component, Mixins, Watch } from 'vue-property-decorator'
+import { Component, Mixins, Prop, Watch } from 'vue-property-decorator'
 import McuFrontendMixin from './McuFrontendMixin'
 import Panel from './McuPanel.vue'
 import { isRecord } from './mcu-helpers'
@@ -1081,6 +1081,7 @@ interface McuUpdateManagerDevice {
     artifact?: McuUpdateManagerArtifact | null
     artifact_history?: McuUpdateManagerArtifactHistory[]
     canbus_uuid?: string
+    can_interface?: string
     confirmation_status?: string
     confirmed_profile?: string
     confirmed_by_user?: boolean
@@ -1293,6 +1294,7 @@ interface McuUpdateManagerOperationStatus {
     components: { Panel },
 })
 export default class McuUpdateManagerPanel extends Mixins(McuFrontendMixin) {
+    @Prop({ type: Boolean, default: false }) readonly workspace!: boolean
     mdiCheck = mdiCheck
     mdiCloseThick = mdiCloseThick
     mdiProgressUpload = mdiProgressUpload

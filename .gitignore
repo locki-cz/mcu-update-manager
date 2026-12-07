@@ -12,7 +12,11 @@ discovery.json
 esoterical-images/
 esoterical-contact-sheets/
 generated/profile-previews/
-web/
+/web/node_modules/
+/web/dist/
+/web/src/generated/
+/web/*.log
+/web/standalone-*.png
 *.tar.gz
 *.zip
 .DS_Store
