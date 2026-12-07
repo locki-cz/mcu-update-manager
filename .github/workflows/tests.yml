@@ -29,5 +29,6 @@ jobs:
         working-directory: web
       - run: pnpm run typecheck
         working-directory: web
-      - run: pnpm run build
+      - run: pnpm run publish:ui
         working-directory: web
+      - run: test -z "$(git status --porcelain --untracked-files=all -- ui)"

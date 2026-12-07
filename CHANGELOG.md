@@ -1,12 +1,18 @@
 # Changelog
 
-## v0.2.0 Beta - In Development
+## v0.2.0 Beta - 2026-12-08
 
 - Add a standalone, responsive web application with Devices, History, Hardware profiles and Settings views, matching the Mainsail typography and using the supplied MCU icon.
 - Reuse existing confirmed flash plans, DFU/Katapult wizard, Aldis Update/Update All and saved-artifact workflows. Keep the legacy embedded panel source available.
 - Record completed MCU Manager operations and observed finished Aldis runs without executable job payloads. Do not invent missing historical versions or timestamps.
 - Add Moonraker login, same-origin authenticated requests, read-only demo, profile-issue drafts and persistent activity output.
-- **Not ready for printer deployment:** standalone installation, nginx/sidebar integration, migration of the old panel and release packaging remain pending. The existing installer still targets the v0.1.3 embedded panel. Real-printer validation is required.
+- Add the curl installer, Mainsail sidebar link and nginx integration. Keep a single `mcu-update-manager` Git updater for the backend, catalogue and committed standalone GUI; no printer-side frontend compilation.
+- Serve only public UI files over a loopback-only read-only service. Restrictive Git checkout permissions do not require widening home/config permissions.
+- Back up and remove detected legacy embedded Machine/Settings panels by restoring checksum-pinned official Mainsail 2.19.0 / Fluidd 1.38.1 files, preserving `config.json`. Archive the old Mainsail patch; default installation no longer adds a Machine panel.
+- Validate nginx before reload, refuse printing/active firmware operations, preserve conflicting/manual installations, and roll back changed files on failure. Extend project-only uninstall to remove the standalone navigation/service.
+- Recover a disabled backend using a valid external configuration and owned loader/worker, without reactivating a missing underscore-named include. Preserve existing settings and roll back if Moonraker fails to start.
+- Recognize the exact older Mainsail test build used on Red by checking every published file hash, not merely its index filename; modified builds still require review.
+- **Beta:** automated checks are not a substitute for real-printer/systemd validation. Custom nginx layouts, manual checkouts and other legacy frontend versions need review.
 
 ## v0.1.3 Beta - 2026-12-07
 

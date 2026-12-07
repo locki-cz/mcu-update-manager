@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import os
+import runpy
 
 
 def remove_integration(text, includes):
@@ -95,6 +96,7 @@ def main():
     services_before = services.read_bytes() if services.exists() else None
     worker_changed = False
     ui_changed = False
+    restore_standalone = None
     if worker_owned:
         shutil.copy2(worker_unit, backup / 'mcu-update-manager-worker.service')
         if services.exists():
@@ -102,6 +104,9 @@ def main():
         was_enabled = subprocess.run(['systemctl', 'is-enabled', 'mcu-update-manager-worker.service'], capture_output=True, text=True, check=False).stdout.strip() == 'enabled'
         was_active = subprocess.run(['systemctl', 'is-active', 'mcu-update-manager-worker.service'], capture_output=True, text=True, check=False).stdout.strip() == 'active'
     try:
+        standalone_receipt = home / 'printer_data/config/mcu-update-manager/standalone-installation.json'
+        if standalone_receipt.exists():
+            restore_standalone = runpy.run_path(str(repo / 'scripts/install-panel.py'))['remove_panel'](backup / 'standalone')
         if ui_plan is not None:
             restore_ui(ui_plan)
             ui_changed = True
@@ -129,6 +134,8 @@ def main():
             except Exception as recovery_error:
                 recovery_errors.append(str(recovery_error))
         recover(lambda: conf.write_text(original))
+        if restore_standalone is not None:
+            recover(restore_standalone)
         if owned and not component.exists() and not component.is_symlink():
             recover(lambda: component.symlink_to(repo / 'moonraker_component_entry.py'))
         if services_before is not None:

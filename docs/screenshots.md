@@ -1,6 +1,19 @@
 # Interface tour
 
-These are real screenshots from a test printer, not mockups. Firmware versions,
+## Standalone v0.2.0 Beta
+
+These captures show the actual compiled application in **read-only demo mode**.
+Devices and historical events are illustrative, not evidence of live flashing.
+The app has its own Devices, History, Hardware profiles and Settings views.
+Its Mainsail sidebar link is installed separately from the Machine page.
+
+![Standalone device inventory and hardware inspector](standalone-devices.png)
+
+![Standalone operation history](standalone-history.png)
+
+## Archived Embedded Panel
+
+The remaining images are older real screenshots from a test printer. Firmware versions,
 available actions and detected hardware vary by installation. Ouroboros was
 disconnected when these screenshots were taken.
 

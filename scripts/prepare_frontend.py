@@ -56,7 +56,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fluidd', type=Path, required=True)
     parser.add_argument('--with-tests', action='store_true', help='Copy the adapter regression suite into the Fluidd checkout.')
+    parser.add_argument('--legacy-embedded', action='store_true', help='Explicitly prepare the archived embedded panel, not the standalone application.')
     args = parser.parse_args()
+    if not args.legacy_embedded:
+        parser.error('Embedded frontend preparation is archived. Use the standalone installer, or explicitly pass --legacy-embedded for development.')
     target = prepare_fluidd(args.fluidd, Path(__file__).resolve().parents[1])
     if args.with_tests:
         tests = args.fluidd / 'tests/unit'

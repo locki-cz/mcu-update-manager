@@ -1,5 +1,10 @@
 # Frontend integrations
 
+**Legacy development reference only.** v0.2.0 uses the independent `web/` app
+and committed `ui/` distribution, not an embedded Machine/Settings panel.
+The old Mainsail patch is archived under `legacy/`. The default installer adds
+a sidebar entry through `.theme/navi.json` and one project Git updater.
+
 The prebuilt beta frontend is based on Mainsail v2.19.0 (`5fb9e77f`). It is distributed as a release asset because the current Mainsail frontend does not load external panels at runtime.
 
 `McuUpdateManagerPanel.vue` is shared by both frontends. `McuFrontendMixin.ts`
@@ -8,7 +13,7 @@ The protocol gate and server-bound flash confirmation stay in the shared panel.
 
 ## Mainsail
 
-`mainsail-v2.19.0.patch` registers the Machine panel and English/Czech messages.
+`legacy/mainsail-v2.19.0.patch` registers the archived Machine panel and English/Czech messages.
 Apply it to Mainsail v2.19.0, then copy `McuUpdateManagerPanel.vue`,
 `McuFrontendMixin.ts`, `McuPanel.vue` and `mcu-helpers.ts` into
 `src/components/panels/Machine/`. Install dependencies and build normally.
@@ -22,7 +27,7 @@ The preparation script copies only our components and changes Settings/navigatio
 
 ```bash
 git clone --branch v1.38.1 https://github.com/fluidd-core/fluidd.git ../fluidd-mcu-integration
-python3 scripts/prepare_frontend.py --fluidd ../fluidd-mcu-integration --with-tests
+python3 scripts/prepare_frontend.py --fluidd ../fluidd-mcu-integration --with-tests --legacy-embedded
 cd ../fluidd-mcu-integration
 pnpm install --frozen-lockfile
 pnpm exec vitest run tests/unit/mcu-frontend.spec.ts

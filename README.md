@@ -16,39 +16,39 @@ DFU/BOOTSEL devices and Katapult setup, including reconnection instructions.
 **Beta: testing and feedback welcome.** Verify board settings before flashing.
 Keep backups and a recovery method ready.
 
-**v0.1.3 Beta:** clearer hardware choices and documented web workflows. Includes
-the audit-remediation work and nginx permission fix. Fluidd **needs real-printer
-testing**. [Changes](CHANGELOG.md).
+**v0.2.0 Beta:** standalone Devices, History, Hardware profiles and Settings.
+One Moonraker updater covers the backend, profiles and bundled GUI. Existing
+embedded panels are backed up during migration. **Real-printer testing is
+required**, including Fluidd. [Changes](CHANGELOG.md).
 
 ## Quick start
-
-**v0.2.0 Beta is in development:** the new standalone panel source is in
-[`web/`](web/README.md), with Devices, History, hardware profiles and settings.
-Its installer and migration are not released yet. The commands below still
-install the **v0.1.3 embedded panel**, not the new standalone application.
-Do not use them to migrate an existing installation to v0.2.0.
 
 Run over SSH on an **idle printer**, as your normal user:
 
 ```bash
-cd ~ && git clone https://github.com/locki-cz/mcu-update-manager.git && bash ./mcu-update-manager/install.sh
+curl -fsSL https://raw.githubusercontent.com/locki-cz/mcu-update-manager/main/install.sh | bash -s -- --replace-embedded
 ```
 
-Requires **Mainsail 2.19.0 or Fluidd 1.38.1**, Python 3.11+ and standard
-Klipper/Moonraker paths. The installer detects the frontend. If both are present,
-run with `MCU_FRONTEND=mainsail` or `MCU_FRONTEND=fluidd`.
-The installer checks Aldis, installs it if absent, checks used Cartographer
-dependencies, creates backups and registers Moonraker updates. It does not flash
-firmware. This beta targets [fresh installations](docs/installation.md).
+Requires a standard Linux Klipper/Moonraker installation and nginx. The installer
+checks the idle state, installs missing Aldis/backend prerequisites on a fresh
+installation, checks used Cartographer dependencies, backs up changes and adds
+the navigation and Moonraker updater. It refuses to overwrite a dirty/manual
+checkout or an unowned service. It never flashes firmware or restarts Klipper.
 
-Refresh with **Ctrl+F5**, then open **Machine > mcu-update-manager**.
-In Fluidd, open **Settings > MCU Update Manager**.
+Refresh with **Ctrl+F5**, then open **MCU Update Manager** in the Mainsail sidebar.
+In Fluidd use `/server/mcu-update-manager/` on the same host/port; stock Fluidd
+does not provide Mainsail's custom-sidebar hook. The old Machine/Settings panel
+is removed when migrating a detected patched Mainsail 2.19.0 / Fluidd 1.38.1.
+`config.json` is preserved, and the complete old UI is backed up.
 
-Existing installations: this revision requires the matching protocol-v2 UI,
-backend and worker service. Do not update only the backend; see the
-[compatibility warning](docs/releases/v0.1.1.md#installation-and-compatibility).
+After the one-time installation, **Machine > Update Manager > mcu-update-manager**
+updates the backend, hardware profiles and standalone GUI together. No Node.js,
+compilation or patched Mainsail/Fluidd build is needed on the printer. Other
+frontend versions/custom nginx layouts need a reviewed migration.
 
-![MCU panel](docs/mcu-update-manager.png)
+![Standalone MCU panel, read-only demonstration](docs/standalone-devices.png)
+
+The screenshot uses labelled read-only demo data, not a live-printer update.
 
 [More screenshots](docs/screenshots.md) | [How it works](docs/workflow.md)
 

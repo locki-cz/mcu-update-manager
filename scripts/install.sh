@@ -4,7 +4,14 @@ umask 077
 
 REPO_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 MAINSAIL_DIR=${MAINSAIL_DIR:-$HOME/mainsail}
+MCU_BACKEND_ONLY=${MCU_BACKEND_ONLY:-0}
 MCU_FRONTEND=${MCU_FRONTEND:-auto}
+if [[ "$MCU_BACKEND_ONLY" == 1 ]]; then
+    MCU_FRONTEND=standalone
+    if [[ ! -f "$MAINSAIL_DIR/index.html" && -f "${FLUIDD_DIR:-$HOME/fluidd}/index.html" ]]; then
+        MAINSAIL_DIR=${FLUIDD_DIR:-$HOME/fluidd}
+    fi
+fi
 if [[ "$MCU_FRONTEND" == auto ]]; then
     if [[ -f "$MAINSAIL_DIR/index.html" && -f "${FLUIDD_DIR:-$HOME/fluidd}/index.html" ]]; then
         echo 'Both frontends found. Set MCU_FRONTEND=mainsail or MCU_FRONTEND=fluidd explicitly.' >&2
@@ -16,6 +23,7 @@ if [[ "$MCU_FRONTEND" == auto ]]; then
     fi
 fi
 case "$MCU_FRONTEND" in
+    standalone) UI_VERSION=standalone ;;
     mainsail) UI_VERSION=v2.19.0 ;;
     fluidd) MAINSAIL_DIR=${FLUIDD_DIR:-$HOME/fluidd}; UI_VERSION=v1.38.1 ;;
     *) echo 'MCU_FRONTEND must be auto, mainsail or fluidd.' >&2; exit 1 ;;
@@ -57,7 +65,7 @@ if [[ "$REPO_DIR" != "$HOME/mcu-update-manager" ]]; then
     exit 1
 fi
 installed_version=$(tr -d '\r\n' < "$MAINSAIL_DIR/.version" 2>/dev/null || true)
-if [[ "$installed_version" != "$UI_VERSION" ]]; then
+if [[ "$MCU_BACKEND_ONLY" != 1 && "$installed_version" != "$UI_VERSION" ]]; then
     printf 'This beta UI requires %s %s; found: %s. Nothing was installed.\n' "$MCU_FRONTEND" "$UI_VERSION" "${installed_version:-unknown}" >&2
     exit 1
 fi
@@ -98,6 +106,7 @@ fi
 
 tmp_dir=$(mktemp -d)
 trap 'rm -rf -- "$tmp_dir"' EXIT
+if [[ "$MCU_BACKEND_ONLY" != 1 ]]; then
 if [[ -n "${MCU_UI_ARCHIVE:-}" ]]; then
     [[ "${MCU_UI_SHA256:-}" =~ ^[a-f0-9]{64}$ ]] || { echo 'MCU_UI_SHA256 is required for a local bundle.' >&2; exit 1; }
     cp -- "$MCU_UI_ARCHIVE" "$tmp_dir/$ASSET"
@@ -118,6 +127,7 @@ if grep -Eq '(^/|(^|/)\.\.(/|$)|(^|/)config\.json$)' "$tmp_dir/contents.txt"; th
     exit 1
 fi
 
+fi
 ALDIS_BIN="$HOME/aldis/aldis"
 official_aldis_setup() {
     local archive="aldis-$(uname -m)-linux.tar.xz" digest
@@ -261,7 +271,9 @@ python3 "$REPO_DIR/scripts/install_safety.py" >/dev/null
 stamp=$(date +%Y%m%d-%H%M%S)
 backup_dir="$HOME/mcu-update-manager-backups/$stamp"
 mkdir -p "$backup_dir"
-tar -C "$(dirname "$MAINSAIL_DIR")" -czf "$backup_dir/mainsail-$stamp.tar.gz" "$(basename "$MAINSAIL_DIR")"
+if [[ "$MCU_BACKEND_ONLY" != 1 ]]; then
+    tar -C "$(dirname "$MAINSAIL_DIR")" -czf "$backup_dir/mainsail-$stamp.tar.gz" "$(basename "$MAINSAIL_DIR")"
+fi
 cp -p "$MOONRAKER_CONF" "$backup_dir/moonraker.conf"
 if [[ -f "$HOME/printer_data/moonraker.asvc" ]]; then
     cp -p "$HOME/printer_data/moonraker.asvc" "$backup_dir/moonraker.asvc"
@@ -292,7 +304,9 @@ finish_install() {
         elif [[ -L "$COMPONENT" && "$(readlink -f "$COMPONENT")" == "$REPO_DIR/moonraker_component_entry.py" ]]; then
             rm -f -- "$COMPONENT"
         fi
-        tar --no-same-owner --same-permissions -xzf "$backup_dir/mainsail-$stamp.tar.gz" -C "$(dirname "$MAINSAIL_DIR")"
+        if [[ -f "$backup_dir/mainsail-$stamp.tar.gz" ]]; then
+            tar --no-same-owner --same-permissions -xzf "$backup_dir/mainsail-$stamp.tar.gz" -C "$(dirname "$MAINSAIL_DIR")"
+        fi
         rm -f -- "$USER_CONFIG"
         rm -f -- "$UI_RECEIPT"
         sudo -n systemctl restart moonraker
@@ -364,6 +378,7 @@ if "$new_aldis"; then
 else
     echo 'Existing Aldis was not changed or automatically registered with Moonraker Update Manager.'
 fi
+if [[ "$MCU_BACKEND_ONLY" != 1 ]]; then
 tar --no-same-owner -xzf "$tmp_dir/$ASSET" -C "$MAINSAIL_DIR"
 (cd "$REPO_DIR"; "$worker_python" - "$MAINSAIL_DIR" "$backup_dir/mainsail-$stamp.tar.gz" "$tmp_dir/$ASSET" "$UI_RECEIPT" <<'UI_RECEIPT_RECORD'
 import sys
@@ -371,6 +386,7 @@ from mcu_update_manager.ui_installation import record_ui_installation
 record_ui_installation(*sys.argv[1:])
 UI_RECEIPT_RECORD
 )
+fi
 
 sudo systemctl restart moonraker
 printf 'Waiting for Moonraker API...\n'

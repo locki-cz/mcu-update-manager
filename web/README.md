@@ -1,8 +1,9 @@
 # Standalone Panel: v0.2.0 Beta
 
-Development preview, not a released printer installation. The existing root
-installer still installs the legacy embedded v0.1.3 panel. Standalone migration,
-nginx/navigation integration and Moonraker web-asset updates are not implemented yet.
+The root installer registers this independent application in Mainsail navigation
+and nginx. A single `mcu-update-manager` Git updater covers backend, profiles and
+the committed public files in `ui/`. The printer does not need Node.js or rebuild
+Mainsail/Fluidd. Real-printer testing is still required for this beta.
 
 ## Local Preview
 
@@ -18,10 +19,14 @@ written to real history.
 
 ```bash
 pnpm test
+pnpm run typecheck
 pnpm run build
+pnpm run publish:ui
 ```
 
-The production files are generated in `dist/`. The build copies the shared
+Production files are generated in `dist/`; `publish:ui` also replaces the owned
+public `../ui/` output, including third-party licenses. Commit this output with
+source changes. CI checks that it matches a fresh build. The build copies the shared
 firmware workflow into an ignored generated directory; edit the canonical
 `frontend/McuUpdateManagerPanel.vue`, not that generated copy.
 
@@ -38,5 +43,7 @@ blocks actions. History contains recorded operations and observed Aldis runs;
 earlier updates and missing timestamps cannot be reconstructed automatically.
 Rollback remains subject to available artifacts and normal compatibility checks.
 
-The old embedded frontend and both adapters remain in the repository. This
-preview does not remove any installed panel or overwrite Mainsail/Fluidd.
+The old embedded frontend/adapters remain available for development. The archived
+Mainsail patch is in `frontend/legacy/`. The default installer does not inject a
+panel into Machine. With `--replace-embedded`, a detected supported old patched
+frontend is backed up and restored to its same official upstream version.
