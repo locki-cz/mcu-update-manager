@@ -16,9 +16,9 @@ DFU/BOOTSEL devices and Katapult setup, including reconnection instructions.
 **Beta: testing and feedback welcome.** Verify board settings before flashing.
 Keep backups and a recovery method ready.
 
-**v0.1.1:** code reviewed against all 34 external audit findings. Fluidd support
-has been added and **needs real-printer testing**. [Changes](CHANGELOG.md).
-**v0.1.2** fixes web-file permissions that could cause nginx 403 after installation.
+**v0.1.3 Beta:** clearer hardware choices and documented web workflows. Includes
+the audit-remediation work and nginx permission fix. Fluidd **needs real-printer
+testing**. [Changes](CHANGELOG.md).
 
 ## Quick start
 
@@ -46,15 +46,31 @@ backend and worker service. Do not update only the backend; see the
 
 [More screenshots](docs/screenshots.md) | [How it works](docs/workflow.md)
 
-## Use
+## What it does
 
-- **Update:** review and confirm updates for supported devices.
-- **Scan:** find new USB/DFU and CAN devices, including additional CAN interfaces.
-- **Advanced:** choose firmware versions, add devices or create custom profiles.
-- **Add device:** follow board instructions; add the resulting connection block
-  to printer.cfg and restart Klipper while idle.
+- **Discover devices:** scan USB, STM32 DFU, RP2040 BOOTSEL and active CAN interfaces, including unconfigured devices.
+- **Add device wizard:** select the manufacturer, board/revision and firmware target; follow board-specific boot/jumper instructions and check the settings before flashing.
+- **Flash from DFU/BOOTSEL:** build and write supported Klipper/Kalico or Katapult targets. After Katapult installation, the wizard gives reconnection instructions; supported STM32 USB Katapult setups can continue to the application write.
+- **Flash through Katapult:** update supported USB/CAN devices using their confirmed hardware settings. Initial CAN/RP2040 wizard continuation still has [limitations](docs/workflow.md#known-limitations).
+- **Update / Update All MCU:** use Aldis to build matching firmware and flash eligible running MCUs, managing Klipper during the operation. Legacy devices need an individually confirmed profile; Update All does not silently authorize downgrades.
+- **Custom hardware and versions:** create profiles using available MCU/pin choices, review source revisions, and explicitly select supported previous firmware targets.
+- **Watch progress in the web UI:** read build/flash output, follow reconnection steps and copy the resulting MCU connection block into printer.cfg using the web editor.
 
-Machine opens with configured devices only. A scan finds unconfigured devices.
+**Initial identification includes a human check.** You confirm the actual board,
+hardware revision, processor and build settings before its first flash. Discovery
+cannot reliably identify every board, and a DFU ID alone does not identify a model.
+This final review helps prevent flashing a profile for the wrong hardware; later
+supported updates use Aldis and the device's embedded build configuration.
+
+**No SSH for supported everyday workflows after installation:** discovery,
+reviewing settings, building and flashing are available in Mainsail/Fluidd. Initial
+installation uses SSH; physical BOOT/jumper/cable steps are still yours, and recovery
+or unsupported paths may require console access. Follow the [workflow coverage](docs/workflow.md).
+
+Open **Advanced** for setup, profiles and firmware-version controls. Machine opens
+with configured devices only; a full Scan also finds new devices. In Fluidd, normal
+Aldis updates stay in its native Firmware panel and our Settings panel adds setup
+and advanced tools. Firmware operations require an idle printer.
 
 ## Updates through Moonraker
 
@@ -66,7 +82,7 @@ compiled Mainsail panel. Apply updates only while idle.
 
 ## Hardware and confirmation
 
-[181 catalog profiles](docs/hardware.md) | [Request hardware / submit a PR](CONTRIBUTING.md)
+[181 catalog records](docs/hardware.md) | [Request hardware / submit a PR](CONTRIBUTING.md)
 
 Profiles are intended to work with the board variants they describe. Many use
 settings from manufacturer documentation, Esoterical guides and EZFlash references;

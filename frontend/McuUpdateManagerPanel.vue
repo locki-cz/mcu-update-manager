@@ -142,7 +142,7 @@
                                 </v-chip>
                                 <v-chip v-if="advancedMode && !isCartographer(device) && selectedCatalogProfile(device)?.verification?.ready === false"
                                     x-small label outlined color="warning" class="ml-1 text-uppercase">
-                                    Unverified profile
+                                    Build settings required
                                 </v-chip>
                             </div>
                             <div v-if="advancedMode" class="text--disabled mt-1">
@@ -273,7 +273,7 @@
                                     <template v-if="!isCartographer(device) && selectedCatalogProfile(device)">
                                         <v-alert v-if="selectedCatalogProfile(device)?.verification?.ready === false"
                                             dense text type="warning" border="left" class="mt-2 mb-0">
-                                            <div class="font-weight-medium">This hardware profile is not verified for automatic firmware builds.</div>
+                                            <div class="font-weight-medium">Complete or review this profile's build settings before automatic firmware builds.</div>
                                             <div v-for="reason in selectedCatalogProfile(device)?.verification?.reasons ?? []"
                                                 :key="reason" class="mt-1">{{ reason }}</div>
                                         </v-alert>
@@ -787,7 +787,7 @@
                     <v-autocomplete v-model="wizardProfileId" :items="wizardProfileOptions" item-text="label" item-value="value" label="Board and revision" outlined dense @change="wizardTarget = ''" />
                     <template v-if="wizardProfile">
                         <v-btn v-if="wizardProfile.custom_template" small text color="primary" @click="openCustomProfile(wizardProfileId)"><v-icon small left>{{ mdiContentCopy }}</v-icon>Customize profile</v-btn>
-                        <v-alert v-if="wizardProfile.verification?.ready === false" dense text type="warning">This profile is incomplete or unverified. Review the hardware before continuing.</v-alert>
+                        <v-alert v-if="wizardProfile.verification?.ready === false" dense text type="warning">This profile needs complete build settings. Review the details before continuing.</v-alert>
                         <v-alert v-if="!wizardProfile.supports_dfu" dense text type="warning">The instructions are available, but automatic flashing is not supported for this profile.</v-alert>
                         <div v-if="wizardProcessor" class="text--secondary mb-4">Processor: {{ wizardProcessor }}. Verify the marking on the board; DFU does not identify the processor.</div>
                         <div class="subtitle-2 mt-3">{{ wizardProfile.initial_flash?.boot_vid_pid ? 'Enter BOOTSEL mode' : 'Enter DFU mode' }}</div>
@@ -1419,7 +1419,7 @@ export default class McuUpdateManagerPanel extends Mixins(McuFrontendMixin) {
 
     get wizardProfileOptions(): Array<{ label: string; value: string }> {
         return (this.status?.profile_catalog ?? []).filter((profile) => (profile.supports_dfu || profile.initial_flash?.physical_steps?.length) && profile.vendor === this.wizardVendor)
-            .map((profile) => ({ label: `${profile.name || profile.id} (${profile.id})`, value: profile.id }))
+            .map((profile) => ({ label: this.hardwareProfileLabel(profile), value: profile.id }))
     }
 
     get wizardProfile() {
@@ -1926,7 +1926,8 @@ export default class McuUpdateManagerPanel extends Mixins(McuFrontendMixin) {
 
     recommendedProfile(device: McuUpdateManagerDevice): McuUpdateManagerProfileMatch | null {
         if (this.isDfuDevice(device)) return null
-        return device.likely_profiles?.[0] ?? null
+        return device.likely_profiles?.find((match) =>
+            this.status?.profile_catalog?.find((profile) => profile.id === match.id)?.verification?.ready !== false) ?? null
     }
 
     profileConfidence(device: McuUpdateManagerDevice): { color: string; label: string } | null {
@@ -2074,17 +2075,31 @@ export default class McuUpdateManagerPanel extends Mixins(McuFrontendMixin) {
     }
 
     hardwareProfileOptions(device: McuUpdateManagerDevice): Array<{ label: string; value: string }> {
-        const scores = new Map((device.likely_profiles ?? []).map((item) => [item.id, item.score]))
         return (this.status?.profile_catalog ?? [])
+            // Source-only catalog records are not build profiles. Keep a saved selection visible for repair.
+            .filter((profile) => profile.verification?.ready !== false ||
+                !!(profile.settings?.klipper?.architecture && profile.settings.klipper.processor && profile.settings.klipper.communication) ||
+                profile.id === device.confirmed_profile || profile.id === this.selectedHardwareProfileIds[device.id])
             .filter((profile) => !this.isDfuDevice(device) || profile.supports_dfu)
             .filter((profile) => !device.detected_chip || !profile.chips?.length ||
                 profile.chips.some((chip) => chip.toLowerCase() === device.detected_chip?.toLowerCase()))
             .filter((profile) => this.isDfuDevice(device) || !device.transport || !profile.transports?.length ||
                 profile.transports.includes(device.transport))
             .map((profile) => ({
-                label: `${profile.custom ? 'Custom | ' : ''}${profile.name ?? profile.id}${profile.verification?.ready === false ? ' (unverified)' : ''}${scores.get(profile.id) ? ` (${scores.get(profile.id)})` : ''}`,
+                label: this.hardwareProfileLabel(profile),
                 value: profile.id,
             }))
+    }
+
+    hardwareProfileLabel(profile: NonNullable<McuUpdateManagerStatus['profile_catalog']>[number]): string {
+        const name = profile.name || profile.id
+        const settings = profile.settings?.klipper
+        const processor = typeof settings?.processor === 'string' ? settings.processor : ''
+        const modes: Record<string, string> = { usb: 'USB', canbus: 'CAN', usb_to_canbus_bridge: 'USB-CAN bridge' }
+        const communication = typeof settings?.communication === 'string' ? settings.communication : ''
+        const mode = modes[communication] || communication
+        const details = [processor, mode].filter((value) => value && !name.toLowerCase().includes(value.toLowerCase()))
+        return `${profile.custom ? 'Custom | ' : ''}${name}${details.length ? ` · ${details.join(' · ')}` : ''}${profile.verification?.ready === false ? ' (needs build settings)' : ''}`
     }
 
     selectedCatalogProfile(device: McuUpdateManagerDevice) {

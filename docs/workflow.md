@@ -4,10 +4,11 @@
 
 ```mermaid
 flowchart TD
-    UI[Mainsail panel] --> API[Moonraker component]
+    UI[Mainsail / Fluidd panel] --> API[Moonraker component]
     API --> Agent[Aldis agent: supported running firmware]
     API --> Profiles[Confirmed hardware profile]
-    Profiles --> Build[Klipper / Kalico / Katapult build]
+    Profiles --> Worker[Supervised operation worker]
+    Worker --> Build[Klipper / Kalico / Katapult build]
     Build --> Tools[DFU or Katapult flashing]
     Tools --> Verify[Programming verification]
     Verify --> Config[User adds MCU connection to printer.cfg]
@@ -30,6 +31,14 @@ Select the manufacturer, board revision and processor variant. A generic STM32
 DFU identity does not identify a board. Review the build settings and board
 documentation before confirming. Custom profiles use the supported hardware
 choices rather than arbitrary pin combinations.
+
+This is an intentional **human hardware-identification check**, not a claim that
+discovery recognized the exact board. Confirm what is physically connected before
+the first write: board/revision, MCU, clock, bootloader/application offset and
+USB/CAN pins. A trustworthy source guide does not identify the user's hardware.
+Once compatible running firmware exposes its build configuration, Aldis can use
+that configuration for subsequent supported updates; do not approve a mismatched
+initial profile just to get through the wizard.
 
 After Katapult is written, the wizard shows reconnection instructions. Disconnect
 power before moving jumpers; remove only a BOOT jumper installed for DFU. Do not
@@ -54,7 +63,10 @@ and verify the MCU's runtime state.
 
 ## Known limitations
 
-- Mainsail integration is a compiled panel, not an upstream runtime plugin.
+- Supported discovery, build, flash and progress workflows run in the browser after
+  installation. Installation, recovery and unsupported paths can still require SSH;
+  physical BOOT/jumper/cable actions cannot be automated by the web UI.
+- Mainsail/Fluidd integration uses compiled panels, not upstream runtime plugins.
 - Moonraker updates the backend/catalog, not the compiled UI.
 - Initial STM32 USB Katapult application continuation exists; CAN Katapult and
   RP2040 continuation in this wizard remain incomplete.

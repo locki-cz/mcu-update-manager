@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.3 Beta - 2026-12-07
+
+- Hide source-only catalog placeholders from hardware selection, while retaining saved selections for repair and preserving all profile IDs.
+- Remove internal matching scores and misleading "unverified" labels from profile menus. Distinguish variants by MCU and communication mode; incomplete local configuration is not a judgment about upstream documentation.
+- Do not recommend known incomplete records. Keep missing-setting and flash safety checks unchanged.
+- Document browser-based discovery, initial DFU/BOOTSEL setup, Katapult flashing, Update All, progress and current limits. Explain the initial human check of board/revision/MCU/settings to prevent hardware misidentification.
+
 ## v0.1.2 Beta - 2026-12-06
 
 - Fix nginx **403 Forbidden** after UI installation with restrictive `umask 077`: publish only owned static UI files as `0644` and their directories as `0755`.

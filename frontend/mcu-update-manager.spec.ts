@@ -145,7 +145,7 @@ describe('new device wizard', () => {
         vm.wizardProfileId = 'guide_only'
         vm.wizardConfirmed = true
         expect(vm.wizardVendors).toContain('Vendor')
-        expect(vm.wizardProfileOptions).toEqual([{ label: 'Board (guide_only)', value: 'guide_only' }])
+        expect(vm.wizardProfileOptions).toEqual([{ label: 'Board (needs build settings)', value: 'guide_only' }])
         expect(vm.wizardCanFlash).toBe(false)
     })
 
@@ -501,7 +501,7 @@ describe('custom profile templates', () => {
         }
         const device = { id: 'mcu', transport: 'can', confirmed_profile: 'draft' }
         expect(vm.selectedCatalogProfile(device)?.verification?.ready).toBe(false)
-        expect(vm.hardwareProfileOptions(device)[0].label).toContain('(unverified)')
+        expect(vm.hardwareProfileOptions(device)[0].label).toContain('(needs build settings)')
         expect(vm.profileSettingsRows(vm.selectedCatalogProfile(device)?.settings?.klipper)).toContainEqual({
             label: 'Processor', value: 'STM32H723',
         })
@@ -514,6 +514,33 @@ describe('custom profile templates', () => {
         expect(vm.profileSettingsRows({ can_bitrate: '{{ can_bitrate }}' })).toContainEqual({
             label: 'CAN bitrate (build setting)', value: 'Unknown',
         })
+    })
+
+    it('does not offer source-only aliases as build profiles or display match scores', () => {
+        const vm = panel()
+        vm.status = { profile_catalog: [
+            { id: 'vendor_stub', name: 'BigTreeTech Manta M8P V2.0', verification: { ready: false, reasons: ['missing build settings'] } },
+            { id: 'source_stub', name: 'BigTreeTech Manta M8P V2.0', verification: { ready: false, reasons: ['not imported'] } },
+            { id: 'bridge', name: 'BigTreeTech Manta M8P V2.0 USB-CAN bridge', chips: ['stm32h723xx'], transports: ['can', 'usb'],
+                verification: { ready: true, reasons: [] }, settings: { klipper: {
+                    architecture: 'stm32', processor: 'STM32H723', communication: 'usb_to_canbus_bridge' } } },
+        ] }
+        const device = { id: 'mcu', transport: 'can', detected_chip: 'stm32h723xx', likely_profiles: [{ id: 'vendor_stub', score: 95 }, { id: 'bridge', score: 85 }] }
+        expect(vm.recommendedProfile(device)?.id).toBe('bridge')
+        expect(vm.hardwareProfileOptions(device)).toEqual([
+            { value: 'bridge', label: 'BigTreeTech Manta M8P V2.0 USB-CAN bridge · STM32H723' },
+        ])
+        const saved = { ...device, confirmed_profile: 'vendor_stub' }
+        expect(vm.hardwareProfileOptions(saved).find(item => item.value === 'vendor_stub')?.label).toContain('(needs build settings)')
+        expect(vm.selectedCatalogProfile(saved)?.verification?.ready).toBe(false)
+    })
+
+    it('distinguishes processor and communication variants without exposing profile IDs', () => {
+        const vm = panel()
+        const label = vm.hardwareProfileLabel({ id: 'internal_profile_id', name: 'Octopus', verification: { ready: true, reasons: [] },
+            settings: { klipper: { processor: 'STM32F446', communication: 'canbus' } } })
+        expect(label).toBe('Octopus · STM32F446 · CAN')
+        expect(label).not.toContain('internal_profile_id')
     })
 
     it('offers paired CAN menu choices for a copied STM32H723 bridge profile', () => {

@@ -1,6 +1,10 @@
 # Hardware catalog
 
-**181 profiles** including USB/CAN/CPU variants, not independently tested boards.
+**181 catalog records** including USB/CAN/CPU variants and source-only imports,
+not 181 ready-to-flash profiles or independently tested boards. Source-only
+records contain documentation links but no extracted build settings; they are
+not offered as new build profiles. Previously saved selections remain visible
+for repair. An incomplete local import does not mean the upstream guide is wrong.
 A complete configuration does not guarantee hardware validation. Check the exact
 revision, processor, pins and offsets before confirming. Vendor firmware is separate.
 

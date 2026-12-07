@@ -52,7 +52,7 @@ bash ~/mcu-update-manager/uninstall.sh --frontend-dir ~/fluidd          # previe
 bash ~/mcu-update-manager/uninstall.sh --frontend-dir ~/fluidd --execute
 ```
 
-The normal fresh installer downloads the matching v0.1.2 beta release bundle;
+The normal fresh installer downloads the matching v0.1.3 beta release bundle;
 the local-archive command above is for development builds. Upstream UI updates
 can remove custom panels. Backend/profile updates via Moonraker do not rebuild
 either frontend. Fluidd flashing still requires real-printer testing.

@@ -1,0 +1,2 @@
+999c7907d2e6f93b4b343628e07c69261921d1653c43ffa0eae14939a1fc60ab  mainsail-mcu-update-manager-v2.19.0-v0.1.3.tar.gz
+b2e9b3ea7b02bcfaef8c05891fa029b37bbba68054624c703894539b0fb4ed72  fluidd-mcu-update-manager-v1.38.1-v0.1.3.tar.gz
