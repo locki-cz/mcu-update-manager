@@ -860,6 +860,7 @@ class MCUUpdateManagerComponent:
             token = request.get_str("confirmation_token", "")
             if not token:
                 return {"status": "confirmation_required", "confirmation_token": self.confirmed_plans.issue(snapshot),
+                        "source_commit": snapshot.get("instance", {}).get("commit", ""),
                         "summary": f"Confirm {action} for {device_id}.\n\n" + " ".join(command[3:]),
                         "fingerprint": self.confirmed_plans.fingerprint(snapshot)}
             self.confirmed_plans.consume(token, snapshot)

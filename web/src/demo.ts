@@ -15,11 +15,12 @@ const rows = [
 const profiles = rows.map(([id, name, processor, chip, transport, communication]) => ({
   id, name, vendor: id === 'ouroboros' ? "Isik's Tech" : id === 'cartographer' ? 'Cartographer' : 'BigTreeTech',
   family: id === 'mcu' ? 'mainboard' : 'toolhead', chips: [chip], transports: [transport],
-  verification: { ready: true, reasons: [] }, custom_template: id !== 'cartographer',
+  verification: { ready: id !== 'cartographer', reasons: id === 'cartographer' ? ['Vendor firmware is not a local build'] : [] }, custom_template: id !== 'cartographer',
   supports_klipper: id !== 'cartographer', supports_dfu: id !== 'cartographer', supports_katapult: id !== 'cartographer',
-  settings: { klipper: { architecture: 'stm32', processor, communication, clock_reference: '25MHz crystal',
+  settings: { klipper: id === 'cartographer' ? {} : { architecture: 'stm32', processor, communication, clock_reference: '25MHz crystal',
     bootloader_offset: '128KiB', can_rx_pin: 'PD0', can_tx_pin: 'PD1', can_bitrate: '1000000', usb_pins: 'PA11/PA12' },
-    katapult: { architecture: 'stm32', processor, communication: 'usb', application_start_offset: '128KiB' },
+    katapult: id === 'cartographer' ? {} : { architecture: 'stm32', processor, communication: 'usb', application_start_offset: '128KiB' },
+    update_method: id === 'cartographer' ? 'cartographer_prebuilt_bin' : 'katapult',
     sources: ['https://canbus.esoterical.online/'] },
   initial_flash: { dfu_vid_pid: '0483:df11', physical_steps: ['Use the BOOT procedure documented for this exact board revision.',
     'Connect USB and scan for the DFU device.'], after_katapult_steps: ['Remove the BOOT jumper fitted for DFU, then reconnect the required interface.'] },
@@ -28,6 +29,7 @@ const profiles = rows.map(([id, name, processor, chip, transport, communication]
 const devices = rows.map(([id, name, , chip, transport], index) => ({
   id, name: id, detected_chip: chip, transport, firmware_version: id === 'cartographer' ? 'CARTOGRAPHER v4 6.2.0' : previous,
   confirmed_profile: id, confirmed_by_user: true, confirmation_status: 'confirmed',
+  vendor_firmware: id === 'cartographer' ? { manager: 'cartographer', status: 'ok', current_version: '6.2.0', protocol: 'CAN' } : undefined,
   config_source: { file: 'printer.cfg', line: index * 3 + 1 }, can_interface: transport === 'can' ? 'can0' : undefined,
   canbus_uuid: transport === 'can' ? `01234567890${index}` : undefined,
   serial: transport === 'usb' ? '/dev/serial/by-id/usb-Klipper_demo-if00' : undefined,

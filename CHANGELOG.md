@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.0 Beta.3 - 2026-12-08
+
+- Confirm Cartographer hardware independently of local Klipper build readiness, offering only the compatible vendor USB/CAN profile. Keep the explicit human identity check.
+- Widen host revision details, give the revision hash the full detail width and stack the detail pane on tablets.
+- Prepare the server-bound legacy update plan before the single readable update review. Do not ask again with an internal command. Changed, expired or reused plans still fail closed.
+- Extend regression coverage for vendor confirmation, desktop detail width and single-use confirmation behavior. Preserve dialog field-label spacing when scrolling.
+
 ## v0.2.0 Beta.2 - 2026-12-08
 
 - Fix the standalone dialog adapter that collapsed firmware confirmations into a narrow column. Restore dialog headings and close controls.

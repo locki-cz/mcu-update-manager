@@ -49,6 +49,11 @@ test('commit selection, comparison, search and version tabs stay readable', asyn
   await navigate(page, 'klipper')
   await page.locator('.revision-row').nth(1).click()
   await expect(page.locator('.commit-comparison')).toBeVisible()
+  if (page.viewportSize()!.width > 1100) {
+    expect((await page.locator('.host-version-inspector').boundingBox())!.width).toBeGreaterThanOrEqual(360)
+    const revision = page.locator('.host-version-inspector .commit-sha')
+    expect((await revision.boundingBox())!.width).toBeGreaterThan(300)
+  }
   await fits(page)
   await expect(page.getByRole('button', { name: 'Review version change' })).toBeDisabled()
   await page.getByRole('textbox', { name: 'Search versions or changes', exact: true }).fill('temperature')
@@ -59,6 +64,20 @@ test('commit selection, comparison, search and version tabs stay readable', asyn
     await expect(page.locator('.revision-row').first()).toBeVisible()
     await fits(page)
   }
+})
+
+test('Cartographer settings show a vendor profile instead of Klipper build requirements', async ({ page }, testInfo) => {
+  await page.goto('/?demo=1')
+  await page.locator('.device-row').filter({ hasText: 'cartographer' }).click()
+  await page.locator('.inspector-shortcuts').getByRole('button', { name: 'Settings', exact: true }).click()
+  const active = page.locator('.v-dialog--active')
+  await expect(active).toContainText('Cartographer uses vendor firmware')
+  await expect(active).not.toContainText('Not a local Klipper build')
+  await expect(active.getByText('Customize', { exact: true })).toHaveCount(0)
+  await expect(active.getByRole('checkbox', { name: 'I checked the Cartographer model and USB / CAN connection.' })).toBeVisible()
+  await fits(page)
+  await page.screenshot({ path: testInfo.outputPath('cartographer-settings.png'), animations: 'disabled' })
+  await active.getByRole('button', { name: 'Cancel', exact: true }).click()
 })
 
 for (const [action, close] of [

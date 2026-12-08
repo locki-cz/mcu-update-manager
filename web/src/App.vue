@@ -96,7 +96,21 @@
 
     <mcu-engine v-if="state.connected && !state.needsLogin" ref="engine" workspace @hook:mounted="captureEngine" @hook:beforeDestroy="core = null" />
 
-    <v-dialog v-model="showSettings" max-width="760" scrollable><v-card v-if="selectedDevice && core"><v-card-title><v-icon left>{{ icons.chip }}</v-icon>{{ selectedDevice.id }} · Hardware settings<v-spacer /><v-btn icon aria-label="Close hardware settings" @click="showSettings = false"><v-icon>{{ icons.close }}</v-icon></v-btn></v-card-title><v-card-text><v-select :value="core.selectedHardwareProfile(selectedDevice)" :items="core.hardwareProfileOptions(selectedDevice)" item-text="label" item-value="value" label="Hardware profile" outlined dense :disabled="busy || blocked" @change="chooseProfile" /><v-alert v-if="selectedProfile?.verification?.ready === false" dense text type="warning"><div v-for="reason in selectedProfile.verification.reasons" :key="reason">{{ reason }}</div></v-alert><template v-for="section in settingsSections"><h3 :key="section">{{ section === 'klipper' ? 'Klipper / Kalico' : 'Katapult' }}</h3><dl :key="section + '-rows'" class="details"><template v-for="row in core.profileSettingsRows(selectedProfile?.settings?.[section])"><dt :key="row.label">{{ row.label }}</dt><dd :key="row.label + '-value'">{{ row.value }}</dd></template></dl></template><v-checkbox v-model="hardwareChecked" label="I checked the board revision, MCU, pins and offsets against the hardware." :disabled="blocked || busy" /></v-card-text><v-card-actions><v-btn text color="primary" :disabled="blocked || busy || !selectedProfile?.custom_template" @click="core.openCustomProfile(core.selectedHardwareProfile(selectedDevice), false, selectedDevice.id)">Customize</v-btn><v-spacer /><v-btn text @click="showSettings = false">Cancel</v-btn><v-btn color="primary" :disabled="blocked || busy || !hardwareChecked || !selectedProfile?.verification?.ready" @click="confirmHardware">Confirm hardware</v-btn></v-card-actions></v-card></v-dialog>
+    <v-dialog v-model="showSettings" max-width="760" scrollable>
+      <v-card v-if="selectedDevice && core">
+        <v-card-title><v-icon left>{{ icons.chip }}</v-icon>{{ selectedDevice.id }} · Hardware settings<v-spacer /><v-btn icon aria-label="Close hardware settings" @click="showSettings = false"><v-icon>{{ icons.close }}</v-icon></v-btn></v-card-title>
+        <v-card-text>
+          <v-select :value="core.selectedHardwareProfile(selectedDevice)" :items="core.hardwareProfileOptions(selectedDevice)" item-text="label" item-value="value" label="Hardware profile" outlined dense :disabled="busy || blocked" @change="chooseProfile" />
+          <v-alert v-if="core.isCartographer(selectedDevice)" dense text type="info">Cartographer uses vendor firmware, not a Klipper / Kalico build. Verify the probe model and its {{ selectedDevice.transport === 'can' ? 'CAN' : 'USB' }} connection.</v-alert>
+          <template v-else>
+            <v-alert v-if="selectedProfile?.verification?.ready === false" dense text type="warning"><div v-for="reason in selectedProfile.verification.reasons" :key="reason">{{ reason }}</div></v-alert>
+            <template v-for="section in settingsSections"><h3 :key="section">{{ section === 'klipper' ? 'Klipper / Kalico' : 'Katapult' }}</h3><dl :key="section + '-rows'" class="details"><template v-for="row in core.profileSettingsRows(selectedProfile?.settings?.[section])"><dt :key="row.label">{{ row.label }}</dt><dd :key="row.label + '-value'">{{ row.value }}</dd></template></dl></template>
+          </template>
+          <v-checkbox v-model="hardwareChecked" :label="core.isCartographer(selectedDevice) ? 'I checked the Cartographer model and USB / CAN connection.' : 'I checked the board revision, MCU, pins and offsets against the hardware.'" :disabled="blocked || busy" />
+        </v-card-text>
+        <v-card-actions><v-btn v-if="!core.isCartographer(selectedDevice)" text color="primary" :disabled="blocked || busy || !selectedProfile?.custom_template" @click="core.openCustomProfile(core.selectedHardwareProfile(selectedDevice), false, selectedDevice.id)">Customize</v-btn><v-spacer /><v-btn text @click="showSettings = false">Cancel</v-btn><v-btn color="primary" :disabled="blocked || busy || !hardwareChecked || !core.canConfirmHardwareProfile(selectedDevice)" @click="confirmHardware">Confirm hardware</v-btn></v-card-actions>
+      </v-card>
+    </v-dialog>
     <v-dialog v-model="showConnection" max-width="650"><v-card v-if="selectedDevice"><v-card-title>MCU connection</v-card-title><v-card-text><pre class="connection-snippet">{{ selectedDevice.printer_cfg_snippet || connectionSnippet(selectedDevice) }}</pre></v-card-text><v-card-actions><v-btn text color="primary" @click="copyConnection">Copy</v-btn><v-spacer /><v-btn text @click="showConnection = false">Close</v-btn></v-card-actions></v-card></v-dialog>
     <v-dialog v-model="showLog" max-width="1000" scrollable><v-card><v-card-title>{{ logTitle }}<v-spacer /><v-btn icon aria-label="Close log" @click="showLog = false"><v-icon>{{ icons.close }}</v-icon></v-btn></v-card-title><v-card-text><pre class="log-output">{{ logText }}</pre></v-card-text></v-card></v-dialog>
     <v-dialog :value="state.needsLogin" persistent max-width="420"><v-card><v-card-title>Sign in to Moonraker</v-card-title><v-card-text><v-form @submit.prevent="signIn"><v-text-field v-model="username" label="Username" autocomplete="username" outlined dense /><v-text-field v-model="password" label="Password" type="password" autocomplete="current-password" outlined dense /><v-alert v-if="loginError" dense text type="error">{{ loginError }}</v-alert><v-btn type="submit" block color="primary" :loading="loggingIn" :disabled="!username || !password">Sign in</v-btn></v-form></v-card-text></v-card></v-dialog>
@@ -220,9 +234,19 @@ export default class App extends Vue {
   modeLabel(value: unknown): string { const labels: Record<string, string> = { usb: 'USB', canbus: 'CAN', usb_to_canbus_bridge: 'USB-CAN bridge' }; return typeof value === 'string' ? labels[value] || value : '' }
   isUpdate(device: Device): boolean { return !!this.core && (this.core.aldisCanUpdate(device) || this.core.canUpdateLegacy(device)) }
   updateDevice(device: Device) { if (this.blocked || this.busy) return; if (this.core?.aldisCanUpdate(device)) void this.core.updateWithAldis(device); else void this.core?.updateLegacy(device) }
-  openSettings(device: Device) { this.selectDevice(device.id); this.hardwareChecked = false; this.showSettings = true }
+  openSettings(device: Device) {
+    this.selectDevice(device.id)
+    const options = this.core?.hardwareProfileOptions(device) || []
+    if (!this.core?.selectedHardwareProfile(device) && options.length === 1) this.core?.setSelectedHardwareProfile(device, options[0].value)
+    this.hardwareChecked = false
+    this.showSettings = true
+  }
   chooseProfile(id: string) { if (this.selectedDevice) this.core?.setSelectedHardwareProfile(this.selectedDevice, id); this.hardwareChecked = false }
-  async confirmHardware() { if (this.blocked || this.busy || !this.hardwareChecked || !this.selectedDevice) return; await this.core?.confirmDevice(this.selectedDevice); this.showSettings = false }
+  async confirmHardware() {
+    if (this.blocked || this.busy || !this.hardwareChecked || !this.selectedDevice || !this.core?.canConfirmHardwareProfile(this.selectedDevice)) return
+    await this.core.confirmDevice(this.selectedDevice)
+    if (!this.core.errorMessage) this.showSettings = false
+  }
   connectionSnippet(device: Device): string { return device.transport === 'can' ? `[mcu ${device.id === 'mcu' ? '' : device.id}]\ncanbus_uuid: ${device.canbus_uuid || ''}\ncanbus_interface: ${device.can_interface || 'can0'}`.replace('[mcu ]', '[mcu]') : `[mcu ${device.id}]\nserial: ${device.serial || ''}` }
   async copyConnection() { if (!this.selectedDevice) return; try { await navigator.clipboard.writeText(this.selectedDevice.printer_cfg_snippet || this.connectionSnippet(this.selectedDevice)); this.state.notice = 'Connection block copied.' } catch { this.state.notice = 'Clipboard unavailable; select and copy the connection block.' } }
   async openLog(device: Device) { this.showLog = true; this.logTitle = `${device.id} · Operation log`; this.logText = 'Loading…'; try { const log = await connection.json<{ content: string }>(`/machine/mcu-update-manager/log?device_id=${encodeURIComponent(device.id)}`); this.logText = log.content } catch (error) { this.logText = error instanceof Error ? error.message : 'Log unavailable' } }

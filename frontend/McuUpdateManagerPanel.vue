@@ -857,6 +857,7 @@
                         <template v-else>Firmware will be built and flashed for <strong>{{ singleUpdateDeviceName }}</strong>.</template>
                         Klipper will stop during the update.
                         <div class="mt-2">Target: {{ singleUpdateTarget }}</div>
+                        <div v-if="singleUpdateKind === 'legacy' && singleUpdateSourceCommit" class="mt-2">Source commit: {{ singleUpdateSourceCommit }}</div>
                         <template v-if="singleUpdateProfileName">
                             <div class="mt-2">Profile: {{ singleUpdateProfileName }}</div>
                             <div v-for="row in singleUpdateSettings" :key="row.label">{{ row.label }}: {{ row.value }}</div>
@@ -1355,6 +1356,8 @@ export default class McuUpdateManagerPanel extends Mixins(McuFrontendMixin) {
     singleUpdateProfileName = ''
     singleUpdateSettings: Array<{ label: string; value: string }> = []
     singleUpdateTarget = ''
+    singleUpdatePlanToken = ''
+    singleUpdateSourceCommit = ''
     singleUpdateKind: 'legacy' | 'aldis' | 'downgrade' = 'legacy'
     updateAllConfirmed = false
     pendingUpdateNames: string[] = []
@@ -1934,8 +1937,11 @@ export default class McuUpdateManagerPanel extends Mixins(McuFrontendMixin) {
 
     recommendedProfile(device: McuUpdateManagerDevice): McuUpdateManagerProfileMatch | null {
         if (this.isDfuDevice(device)) return null
-        return device.likely_profiles?.find((match) =>
-            this.status?.profile_catalog?.find((profile) => profile.id === match.id)?.verification?.ready !== false) ?? null
+        return device.likely_profiles?.find((match) => {
+            const profile = this.status?.profile_catalog?.find((item) => item.id === match.id)
+            return !!profile && (this.isCartographer(device) ? this.isCartographerProfile(profile) :
+                !this.isCartographerProfile(profile) && profile.verification?.ready !== false)
+        }) ?? null
     }
 
     profileConfidence(device: McuUpdateManagerDevice): { color: string; label: string } | null {
@@ -2084,8 +2090,9 @@ export default class McuUpdateManagerPanel extends Mixins(McuFrontendMixin) {
 
     hardwareProfileOptions(device: McuUpdateManagerDevice): Array<{ label: string; value: string }> {
         return (this.status?.profile_catalog ?? [])
+            .filter((profile) => this.isCartographer(device) ? this.isCartographerProfile(profile) : !this.isCartographerProfile(profile))
             // Source-only catalog records are not build profiles. Keep a saved selection visible for repair.
-            .filter((profile) => profile.verification?.ready !== false ||
+            .filter((profile) => this.isCartographerProfile(profile) || profile.verification?.ready !== false ||
                 !!(profile.settings?.klipper?.architecture && profile.settings.klipper.processor && profile.settings.klipper.communication) ||
                 profile.id === device.confirmed_profile || profile.id === this.selectedHardwareProfileIds[device.id])
             .filter((profile) => !this.isDfuDevice(device) || profile.supports_dfu)
@@ -2107,7 +2114,18 @@ export default class McuUpdateManagerPanel extends Mixins(McuFrontendMixin) {
         const communication = typeof settings?.communication === 'string' ? settings.communication : ''
         const mode = modes[communication] || communication
         const details = [processor, mode].filter((value) => value && !name.toLowerCase().includes(value.toLowerCase()))
-        return `${profile.custom ? 'Custom | ' : ''}${name}${details.length ? ` · ${details.join(' · ')}` : ''}${profile.verification?.ready === false ? ' (needs build settings)' : ''}`
+        return `${profile.custom ? 'Custom | ' : ''}${name}${details.length ? ` · ${details.join(' · ')}` : ''}${this.isCartographerProfile(profile) ? ' · Vendor firmware' : profile.verification?.ready === false ? ' (needs build settings)' : ''}`
+    }
+
+    isCartographerProfile(profile: NonNullable<McuUpdateManagerStatus['profile_catalog']>[number]): boolean {
+        return profile.settings?.update_method === 'cartographer_prebuilt_bin'
+    }
+
+    canConfirmHardwareProfile(device: McuUpdateManagerDevice): boolean {
+        const profile = this.selectedCatalogProfile(device)
+        return !this.isDfuDevice(device) && !!profile &&
+            this.hardwareProfileOptions(device).some((option) => option.value === profile.id) &&
+            (this.isCartographer(device) ? this.isCartographerProfile(profile) : profile.verification?.ready === true)
     }
 
     selectedCatalogProfile(device: McuUpdateManagerDevice) {
@@ -2901,15 +2919,40 @@ export default class McuUpdateManagerPanel extends Mixins(McuFrontendMixin) {
         if (this.busy || this.aldisRunning || this.printerIsPrinting || !this.canUpdateLegacy(device)) return
         const profile = this.status?.profile_catalog?.find((item) => item.id === device.confirmed_profile)
         if (!profile) return
-        this.singleUpdateKind = 'legacy'
-        this.singleUpdateDeviceId = device.id
-        this.singleUpdateDeviceName = device.name || device.id
-        this.singleUpdateProfileId = device.confirmed_profile || ''
-        this.singleUpdateProfileName = profile.name || this.singleUpdateProfileId
-        this.singleUpdateSettings = this.profileSettingsRows(profile.settings?.klipper)
-        this.singleUpdateTarget = this.aldisHostVersion || 'current host version'
-        this.singleUpdateConfirmed = false
-        this.singleUpdateDialog = true
+        this.singleUpdatePlanToken = ''
+        this.singleUpdateSourceCommit = ''
+        const target = this.aldisHostVersion || 'current host version'
+        this.busy = true
+        this.errorMessage = ''
+        try {
+            // Obtain the immutable server plan before the user's single review.
+            const plan = await this.fetchApi<{ status?: string; confirmation_token?: string; source_commit?: string }>(
+                '/machine/mcu-update-manager/update_legacy', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ device_id: device.id, firmware_ref: 'current' }),
+                }, true)
+            if (plan.status !== 'confirmation_required' || !plan.confirmation_token || !/^[a-f0-9]{40}$/i.test(plan.source_commit || ''))
+                throw new Error('A matching backend flash plan is required. Update the backend and review again.')
+            const current = this.devices.find((item) => item.id === device.id)
+            const currentProfile = current && this.selectedCatalogProfile(current)
+            if (!current || !this.canUpdateLegacy(current) || current.confirmed_profile !== profile.id ||
+                (this.aldisHostVersion || 'current host version') !== target ||
+                JSON.stringify(currentProfile?.settings) !== JSON.stringify(profile.settings))
+                throw new Error('Device or update settings changed. Review the update again.')
+            this.singleUpdateKind = 'legacy'
+            this.singleUpdateDeviceId = device.id
+            this.singleUpdateDeviceName = device.name || device.id
+            this.singleUpdateProfileId = device.confirmed_profile || ''
+            this.singleUpdateProfileName = profile.name || this.singleUpdateProfileId
+            this.singleUpdateSettings = this.profileSettingsRows(profile.settings?.klipper)
+            this.singleUpdateTarget = target
+            this.singleUpdatePlanToken = plan.confirmation_token
+            this.singleUpdateSourceCommit = plan.source_commit || ''
+            this.singleUpdateConfirmed = false
+            this.singleUpdateDialog = true
+        } catch (error) {
+            this.errorMessage = this.formatError(error)
+        } finally { this.busy = false }
     }
 
     basicHardwareName(device: McuUpdateManagerDevice): string {
@@ -2994,13 +3037,15 @@ export default class McuUpdateManagerPanel extends Mixins(McuFrontendMixin) {
         }
         if (this.singleUpdateKind === 'legacy') {
             const profile = this.status?.profile_catalog?.find((item) => item.id === this.singleUpdateProfileId)
-            if (!profile || JSON.stringify(this.profileSettingsRows(profile.settings?.klipper)) !== JSON.stringify(this.singleUpdateSettings)) {
+            if (!this.singleUpdatePlanToken || !profile || JSON.stringify(this.profileSettingsRows(profile.settings?.klipper)) !== JSON.stringify(this.singleUpdateSettings)) {
                 this.singleUpdateDialog = false
                 this.errorMessage = 'Profile settings changed. Review the update again.'
                 return
             }
             this.singleUpdateDialog = false
-            await this.runRequest('update_legacy', device)
+            const token = this.singleUpdatePlanToken
+            this.singleUpdatePlanToken = ''
+            await this.runRequest('update_legacy', device, { firmware_ref: 'current', confirmation_token: token })
             return
         }
         const mcu = this.aldisDevice(device)
@@ -3327,7 +3372,7 @@ export default class McuUpdateManagerPanel extends Mixins(McuFrontendMixin) {
         return 'Verify'
     }
 
-    async fetchApi<T>(path: string, init?: RequestInit): Promise<T> {
+    async fetchApi<T>(path: string, init?: RequestInit, previewOnly = false): Promise<T> {
         if (init?.method?.toUpperCase() === 'POST') {
             const protocol = await this.fetchApi<{ api_version?: number }>('/machine/mcu-update-manager/protocol')
             if (protocol.api_version !== 2) throw new Error('Install matching mcu-update-manager UI and backend before making changes.')
@@ -3359,6 +3404,7 @@ export default class McuUpdateManagerPanel extends Mixins(McuFrontendMixin) {
             const body: unknown = JSON.parse(String(init.body || '{}'))
             if (!isRecord(body)) throw new Error('Invalid MCU request body.')
             if (body.confirmation_token) throw new Error('Backend did not accept the confirmed flash plan.')
+            if (previewOnly) return result as T
             if (!await this.confirmAction(result.summary)) return { status: 'cancelled' } as T
             return await this.fetchApi<T>(path, { ...init, body: JSON.stringify({ ...body, confirmation_token: result.confirmation_token }) })
         }
