@@ -17,6 +17,8 @@ generated/profile-previews/
 /web/src/generated/
 /web/*.log
 /web/standalone-*.png
+/web/test-results/
+/web/playwright-report/
 *.tar.gz
 *.zip
 .DS_Store

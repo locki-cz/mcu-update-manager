@@ -1,4 +1,5 @@
 import Vue from 'vue'
+import { version } from '../package.json'
 import { demoFetch } from './demo'
 
 export const idleStates = new Set(['standby', 'complete', 'cancelled', 'error'])
@@ -133,7 +134,7 @@ export class MoonrakerConnection {
     this.socket = socket
     socket.onopen = async () => {
       try {
-        await this.rpc('server.connection.identify', { client_name: 'mcu-update-manager', version: '0.2.0-beta.1', type: 'web',
+        await this.rpc('server.connection.identify', { client_name: 'mcu-update-manager', version, type: 'web',
           url: 'https://github.com/locki-cz/mcu-update-manager', ...(this.token ? { access_token: this.token } : {}) })
         const result = await this.rpc('printer.objects.subscribe', { objects: { print_stats: null, idle_timeout: null } })
         if (isObject(result)) this.applyStatus(result.status)

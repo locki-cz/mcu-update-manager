@@ -1,5 +1,6 @@
 <template>
     <panel
+        :workspace="workspace"
         :title="$t('Machine.McuUpdateManagerPanel.Title')"
         :icon="mdiChip"
         card-class="machine-mcu-update-manager-panel"
@@ -869,7 +870,7 @@
                 </v-card-actions>
             </panel>
         </v-dialog>
-        <v-dialog v-model="updateAllDialog" persistent max-width="600">
+        <v-dialog v-model="updateAllDialog" persistent max-width="600" scrollable>
             <panel title="Update all MCU?" :icon="mdiProgressQuestion" :margin-bottom="false" card-class="machine-update-hint-dialog">
                 <template #buttons><v-btn icon tile @click="updateAllDialog = false"><v-icon>{{ mdiCloseThick }}</v-icon></v-btn></template>
                 <v-card-text>

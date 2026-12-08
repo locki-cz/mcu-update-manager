@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.0 Beta.2 - 2026-12-08
+
+- Fix the standalone dialog adapter that collapsed firmware confirmations into a narrow column. Restore dialog headings and close controls.
+- Keep long settings and output scrollable with action buttons inside the viewport, including Update All.
+- Wrap hardware-settings actions and keep host-version tabs reachable on narrow mobile screens.
+- Add browser regression coverage for all main pages, light/dark themes, version browsing and shared/device dialogs across desktop, tablet and mobile sizes. Tests use read-only demo data and never flash firmware.
+- Derive the displayed GUI version and Moonraker client version from the same package version. Bundle the rebuilt panel with the backend as before.
+
 ## v0.2.0 Beta.1 - 2026-12-08
 
 - Open MCU Manager from the Mainsail sidebar in a new tab; place its link between Machine and Wobblescope.

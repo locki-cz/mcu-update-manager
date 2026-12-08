@@ -16,11 +16,12 @@ DFU/BOOTSEL devices and Katapult setup, including reconnection instructions.
 **Beta: testing and feedback welcome.** Verify board settings before flashing.
 Keep backups and a recovery method ready.
 
-**v0.2.0 Beta.1:** standalone Devices, Klipper / Kalico versions, History,
+**v0.2.0 Beta.2:** standalone Devices, Klipper / Kalico versions, History,
 Hardware profiles and Settings. The sidebar link opens a new tab.
 One Moonraker updater covers the backend, profiles and bundled GUI. Existing
 embedded panels are backed up during migration. **Real-printer testing is
-required**, including Fluidd. [Changes](CHANGELOG.md).
+required**, including Fluidd. Fixes confirmation-dialog sizing, scrolling and
+narrow-screen controls. [Changes](CHANGELOG.md).
 
 ## Quick start
 

@@ -152,7 +152,15 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .settings-view { max-width: 760px; padding-top: 10px; }
 .settings-details { grid-template-columns: 200px minmax(0, 1fr); max-width: 650px; gap: 18px; font-size: 14px; }
 .connection-snippet, .log-output { padding: 14px; background: rgba(127, 127, 127, .08); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.7; max-height: 65vh; overflow: auto; }
-.engine-dialogs { position: absolute; width: 0; height: 0; }
+.v-dialog > .v-card > .v-card__actions { flex-wrap: wrap; gap: 4px; }
+.mcu-engine-root { display: contents; }
+.v-dialog > .mcu-dialog-panel { display: flex; flex-direction: column; width: 100%; max-height: 100%; min-width: 0; min-height: 0; }
+.mcu-dialog-panel > .v-card__text { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-wrap: anywhere; }
+.mcu-dialog-panel > .v-card__title, .mcu-dialog-panel > .v-card__actions { flex: 0 0 auto; }
+.mcu-dialog-panel > .v-card__actions { flex-wrap: wrap; }
+.mcu-dialog-title { background: var(--raised); gap: 8px; line-height: 1.4; }
+.mcu-dialog-title > span { min-width: 0; overflow-wrap: anywhere; }
+.mcu-dialog-panel .v-alert__content { min-width: 0; overflow-wrap: anywhere; }
 .nav-scrim { display: none; }
 @media (max-width: 1250px) {
   .workspace { grid-template-columns: 200px minmax(0, 1fr); }
@@ -193,6 +201,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
   .host-summary { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .host-toolbar { flex-wrap: wrap; gap: 12px; }
   .host-toolbar .v-tabs { flex-basis: 100%; }
+  .host-toolbar .v-tab { min-width: 0; padding: 0 10px; }
   .host-toolbar .v-text-field { flex: 1; }
   .host-version-layout, .comparison-columns { grid-template-columns: minmax(0, 1fr); }
   .host-version-inspector { padding: 24px 0 0; border-left: 0; border-top: 1px solid var(--line); }
