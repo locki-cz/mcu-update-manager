@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.0 Beta.4 - 2026-12-08
+
+- Restore Cartographer firmware selection directly in device details, including older/full/Lite versions and the existing CAN, USB, conversion/reconnection and DFU actions. Reuse shared backend readiness and confirmation workflows instead of generic Klipper saved-image controls.
+- Pass the exact selected image to Katapult status checks for CAN, USB-CAN bridges and USB application setup. Avoid comparing a toolhead with a stale default ~/klipper/out/klipper.bin. Preserve MCU, ELF and application-address checks.
+- Hide the page activity strip while the operation dialog is open, so progress and output are visible in one place. Restore the retained page output after Hide/Close without stopping the operation.
+- Restore tail scrolling when page output becomes visible again. Add running/finished browser regressions across all supported viewport sizes.
+
 ## v0.2.0 Beta.3 - 2026-12-08
 
 - Confirm Cartographer hardware independently of local Klipper build readiness, offering only the compatible vendor USB/CAN profile. Keep the explicit human identity check.

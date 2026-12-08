@@ -52,8 +52,9 @@
             <aside v-if="selectedDevice && core" class="inspector" :class="{ 'mobile-detail': detailOpen }">
               <v-btn icon class="detail-back" aria-label="Close device details" @click="detailOpen = false"><v-icon>{{ icons.back }}</v-icon></v-btn>
               <h2>{{ selectedDevice.id }}</h2><p>{{ core.basicHardwareName(selectedDevice) }}</p>
-              <v-tabs v-model="detailTab" background-color="transparent" height="42"><v-tab>Overview</v-tab><v-tab>Versions</v-tab></v-tabs>
-              <div v-if="detailTab === 0">
+              <cartographer-controls v-if="core.isCartographer(selectedDevice)" :key="selectedDevice.id" :engine="core" :device="selectedDevice" />
+              <v-tabs v-else v-model="detailTab" background-color="transparent" height="42"><v-tab>Overview</v-tab><v-tab>Versions</v-tab></v-tabs>
+              <div v-if="core.isCartographer(selectedDevice) || detailTab === 0">
                 <dl class="details"><dt>Processor</dt><dd>{{ selectedDevice.detected_chip || 'Unknown' }}</dd><dt>Mode</dt><dd>{{ modeLabel(selectedProfile?.settings?.klipper?.communication) || selectedDevice.transport }}</dd><dt>Interface</dt><dd>{{ selectedDevice.can_interface || (selectedDevice.transport === 'usb' ? 'USB' : '—') }}</dd><dt>CAN bitrate</dt><dd>{{ selectedProfile?.settings?.klipper?.can_bitrate || 'Not recorded' }}</dd><dt>Hardware profile</dt><dd>{{ selectedProfile?.name || 'Not selected' }}</dd></dl>
                 <div class="hardware-status" :class="{ good: selectedDevice.confirmed_by_user }"><v-icon :color="selectedDevice.confirmed_by_user ? 'success' : 'warning'">{{ selectedDevice.confirmed_by_user ? icons.shield : icons.warning }}</v-icon>{{ selectedDevice.confirmed_by_user ? 'Hardware confirmed' : 'Hardware confirmation required' }}</div>
                 <div v-if="core.aldisDevice(selectedDevice)?.message" class="status-message">{{ core.aldisDevice(selectedDevice)?.message }}</div>
@@ -62,7 +63,6 @@
                 <details class="inspector-section device-tools"><summary>Device actions</summary><v-btn small text :disabled="blocked || busy || !selectedDevice.actions?.can_verify" @click="core.runDeviceAction('verify', selectedDevice)">Verify connection</v-btn><v-btn small text :disabled="blocked || busy || !selectedDevice.actions?.can_build" @click="core.runDeviceAction('build', selectedDevice)">Build</v-btn><v-btn small text color="warning" :disabled="blocked || busy || !core.canFlashDevice(selectedDevice)" @click="core.flashDevice(selectedDevice)">Review flash</v-btn></details>
               </div>
               <div v-else class="inspector-section"><h3>Saved firmware images</h3><v-select :value="core.selectedArtifactRef(selectedDevice)" :items="core.artifactHistoryOptions(selectedDevice)" item-text="text" item-value="value" label="Firmware image" outlined dense hide-details @change="core.setSelectedArtifactRef(selectedDevice, $event)" /><p v-if="!selectedDevice.artifact_history?.length" class="muted mt-3">No retained image is available for this device.</p><v-btn outlined color="primary" class="mt-4" :disabled="blocked || busy || !selectedDevice.confirmed_by_user || !core.selectedArtifactRef(selectedDevice)" @click="core.flashSelectedArtifact(selectedDevice)"><v-icon small left>{{ icons.rollback }}</v-icon>Review rollback</v-btn>
-                <template v-if="core.isCartographer(selectedDevice)"><h3 class="mt-6">Cartographer firmware</h3><v-select :value="core.selectedCartographerFirmwareKeys[selectedDevice.id]" :items="core.cartographerVersionOptions(selectedDevice)" item-text="label" item-value="value" outlined dense label="Version" @change="core.setCartographerFirmwareKey(selectedDevice, $event)" /><v-btn outlined small color="primary" :disabled="blocked || busy || !core.canFlashDevice(selectedDevice)" @click="core.flashDevice(selectedDevice)">Review update</v-btn></template>
               </div>
             </aside>
           </section>
@@ -89,7 +89,7 @@
 
           <section v-if="view === 'settings'" class="settings-view"><h2>Connection and safety</h2><dl class="settings-details"><dt>Moonraker</dt><dd>{{ state.connected ? 'Connected' : 'Disconnected' }}</dd><dt>Backend protocol</dt><dd>{{ state.protocol || 'Unavailable' }}</dd><dt>Operation worker</dt><dd>{{ state.worker ? 'Ready' : 'Not ready' }}</dd><dt>Aldis</dt><dd>{{ core && !core.aldisBlocker ? 'Available' : (core && core.aldisMessage) || 'Not available' }}</dd><dt>Printer state</dt><dd>{{ state.printState }}</dd><dt>Firmware operations</dt><dd>{{ blocked ? 'Blocked' : 'Available while idle' }}</dd><dt>Application</dt><dd>{{ appVersion }}</dd></dl><v-divider class="my-6" /><h2>Appearance</h2><v-switch :input-value="$vuetify.theme.dark" label="Dark theme" hide-details @change="setTheme" /><v-divider class="my-6" /><h2>Session</h2><v-btn small outlined :disabled="connection.demo" @click="connection.logout()"><v-icon small left>{{ icons.logout }}</v-icon>Sign out</v-btn></section>
 
-          <section v-if="core && (activityText || busy)" class="activity-strip"><button class="activity-heading" @click="activityExpanded = !activityExpanded"><span> {{ busy ? 'Operation in progress' : 'Last operation' }} <v-icon v-if="!busy" small :color="activityFailed ? 'warning' : 'success'">{{ activityFailed ? icons.warning : icons.check }}</v-icon><small>{{ busy ? 'Running' : activityFailed ? 'Needs attention' : 'Completed' }}</small></span><v-icon small>{{ activityExpanded ? icons.down : icons.chevron }}</v-icon></button><v-progress-linear v-if="busy" indeterminate height="2" /><pre v-show="activityExpanded" ref="activityOutput">{{ activityText || 'Waiting for output…' }}</pre><div class="activity-footer">{{ busy ? 'Do not disconnect a device while programming.' : 'No operation running' }}</div></section>
+          <section v-if="core && (activityText || busy)" v-show="!core.operationDialog" class="activity-strip"><button class="activity-heading" @click="activityExpanded = !activityExpanded"><span> {{ busy ? 'Operation in progress' : 'Last operation' }} <v-icon v-if="!busy" small :color="activityFailed ? 'warning' : 'success'">{{ activityFailed ? icons.warning : icons.check }}</v-icon><small>{{ busy ? 'Running' : activityFailed ? 'Needs attention' : 'Completed' }}</small></span><v-icon small>{{ activityExpanded ? icons.down : icons.chevron }}</v-icon></button><v-progress-linear v-if="busy" indeterminate height="2" /><pre v-show="activityExpanded" ref="activityOutput">{{ activityText || 'Waiting for output…' }}</pre><div class="activity-footer">{{ busy ? 'Do not disconnect a device while programming.' : 'No operation running' }}</div></section>
         </main>
       </div>
     </div>
@@ -122,6 +122,7 @@
 import { Component, Vue, Watch } from 'vue-property-decorator'
 import McuEngine from './generated/McuUpdateManagerPanel.vue'
 import HostVersions from './HostVersions.vue'
+import CartographerControls from './CartographerControls.vue'
 import { version } from '../package.json'
 import { connection } from './connection'
 import { mdiChip, mdiHistory, mdiLayersOutline, mdiCogOutline, mdiArrowLeft, mdiMenu, mdiRadar, mdiPlus,
@@ -138,7 +139,7 @@ interface HistoryEvent { id: string; source: string; action: string; status: str
   messages?: Array<{ device?: string; message: string }> }
 type View = 'devices' | 'klipper' | 'history' | 'profiles' | 'settings'
 
-@Component({ components: { McuEngine, HostVersions } })
+@Component({ components: { McuEngine, HostVersions, CartographerControls } })
 export default class App extends Vue {
   appVersion = version
   connection = connection
@@ -267,6 +268,8 @@ export default class App extends Vue {
   issueLink(profile: Profile): string { const body = `## Hardware\nProfile: ${profile.id}\nBoard: ${profile.name}\nProcessor: ${profile.settings?.klipper?.processor || 'Please specify'}\n\n## Official documentation\n${this.safeSources(profile).join('\n')}\n\n## Problem / proposed correction\n\n## Flashing instructions for this exact revision\n1. Enter DFU/BOOTSEL/Katapult:\n2. Initial firmware / bootloader:\n3. Remove BOOT jumper and reconnect:\n4. Install application and verify:\n\n## Evidence\nAttach the relevant .config files or menuconfig screenshots. Review all attachments for private data.\n`; return `https://github.com/locki-cz/mcu-update-manager/issues/new?title=${encodeURIComponent('Profile: ' + (profile.name || profile.id))}&body=${encodeURIComponent(body)}` }
   setTheme(dark: boolean) { this.$vuetify.theme.dark = dark; try { localStorage.setItem('mcu-manager-theme', dark ? 'dark' : 'light') } catch { /* Theme remains in memory. */ } }
   async signIn() { this.loggingIn = true; this.loginError = ''; try { await connection.login(this.username, this.password) } catch (error) { this.loginError = error instanceof Error ? error.message : 'Sign-in failed' } finally { this.password = ''; this.loggingIn = false } }
+  @Watch('core.operationDialog')
+  @Watch('activityExpanded')
   @Watch('activityText') onActivityChanged() { this.$nextTick(() => { const output = this.$refs.activityOutput as HTMLElement | undefined; if (output) output.scrollTop = output.scrollHeight }) }
   @Watch('view') onViewChanged() { if (this.view === 'history') void this.loadHistory() }
 }

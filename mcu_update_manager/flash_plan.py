@@ -12,6 +12,16 @@ from .preflight import check_katapult
 from .profiles import load_profiles
 
 
+def katapult_status_command(flash_command: list[str]) -> list[str]:
+    # Katapult also inspects a binary on -s; never let it fall back to ~/klipper/out.
+    if flash_command.count("-f") != 1 or any(flag in flash_command for flag in ("-r", "-q", "-s")):
+        raise ValueError("Katapult status requires the explicit selected firmware command.")
+    index = flash_command.index("-f") + 1
+    if index >= len(flash_command) or not flash_command[index] or flash_command[index].startswith("-"):
+        raise ValueError("Katapult status requires an explicit firmware image.")
+    return [*flash_command, "-s"]
+
+
 def create_flash_plan(
     device_id: str,
     devices_path: str | Path,

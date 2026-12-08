@@ -103,6 +103,11 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .status-message { margin-top: 16px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .inspector-section { margin: 24px 0 0; padding: 20px 0 0; border-top: 1px solid var(--line); }
 .inspector-section > h3 { margin-bottom: 12px; }
+.cartographer-controls { margin-top: 20px; margin-bottom: 24px; }
+.cartographer-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.cartographer-actions .v-btn { max-width: 100%; height: auto; min-height: 32px; padding: 6px 10px; }
+.cartographer-actions .v-btn__content { white-space: normal; }
+.cartographer-step { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; font-size: 13px; }
 .flush-button { padding-left: 0 !important; font-size: 12px !important; }
 .inspector-shortcuts { display: flex; align-items: stretch; justify-content: space-around; border-top: 1px solid var(--line); margin-top: 24px; padding-top: 16px; gap: 3px; }
 .inspector-shortcuts .v-btn { min-width: 0 !important; padding: 0 8px !important; height: 58px !important; }

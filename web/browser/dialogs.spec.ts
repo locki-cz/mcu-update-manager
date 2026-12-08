@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 
-async function openDialog(page: Page, dialog: string) {
+async function openDialog(page: Page, dialog: string, running = false) {
   await page.goto('/?demo=1')
   await page.locator('.device-row').first().waitFor()
-  await page.evaluate(name => {
+  await page.evaluate(({ name, running }) => {
     type VM = { $root: VM; $children: VM[]; $options: { name?: string }; [key: string]: unknown }
     const root = (document.querySelector('.v-application') as HTMLElement & { __vue__?: VM }).__vue__?.$root
     function find(vm: VM): VM | undefined {
@@ -21,14 +21,15 @@ async function openDialog(page: Page, dialog: string) {
     engine.singleUpdateSettings = Array.from({ length: 60 }, (_, i) => ({ label: `Setting ${i}`, value: 'Confirmed hardware value' }))
     engine.pendingUpdateNames = Array.from({ length: 80 }, (_, i) => `mcu_${i}`)
     engine.operationDialogBuildLog = Array.from({ length: 100 }, (_, i) => `Build output line ${i}`).join('\n')
-    engine.operationDialogRunning = false
+    engine.operationDialogRunning = running
+    engine.busy = running
     if (name === 'deviceWizard') {
       engine.wizardVendor = 'BigTreeTech'
       engine.wizardProfileId = 'mcu'
       engine.wizardTarget = 'katapult:usb'
     }
     engine[name] = true
-  }, dialog)
+  }, { name: dialog, running })
   const active = page.locator('.v-dialog--active')
   await expect(active).toHaveCount(1)
   const panel = active.locator(':scope > .v-card')
@@ -46,6 +47,23 @@ async function openDialog(page: Page, dialog: string) {
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1)
   expect(await panel.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
   return { active, panel, footer }
+}
+
+for (const running of [true, false]) {
+  test(`operation output has one visible location while ${running ? 'running' : 'finished'}`, async ({ page }, testInfo) => {
+    const { active, footer } = await openDialog(page, 'operationDialog', running)
+    const strip = page.locator('.activity-strip')
+    await expect(strip).toBeHidden()
+    await expect(active).toContainText('Build output line 99')
+    await page.screenshot({ path: testInfo.outputPath('progress-dialog.png'), animations: 'disabled' })
+    await footer.getByRole('button', { name: running ? 'Hide' : 'Close', exact: true }).click()
+    await expect(active).toHaveCount(0)
+    await expect(strip).toBeVisible()
+    await expect(strip).toContainText(running ? 'Operation in progress' : 'Last operation')
+    await expect(strip.locator('pre')).toContainText('Build output line 99')
+    await expect.poll(() => strip.locator('pre').evaluate(element =>
+      element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(1)
+  })
 }
 
 test('long firmware confirmation stays wide, scrolls and preserves risk acknowledgement', async ({ page }, testInfo) => {

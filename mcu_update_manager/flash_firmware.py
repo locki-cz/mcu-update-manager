@@ -14,7 +14,7 @@ from urllib.parse import quote
 from urllib.request import urlopen
 
 from .flash_plan import create_flash_plan, load_manifest
-from .flash_plan import file_sha256
+from .flash_plan import file_sha256, katapult_status_command
 from .io_utils import atomic_write_json
 from .can_safety import require_device_bitrate
 
@@ -141,14 +141,11 @@ def flash_firmware(
                 command = command_words(plan, "flash_firmware")
                 if "-f" not in command:
                     raise ValueError("Missing Katapult firmware command.")
-                if flash_method == "can_katapult":
-                    status_command = command[:command.index("-f")] + ["-u", uuid, "-s"]
-                else:
+                if flash_method == "usb_katapult_or_make_flash":
                     from .cartographer_usb import usb_port
                     if usb_port(katapult_serial) != bridge_port:
                         raise ValueError("The selected USB-CAN bridge physical port changed before flashing.")
-                    status_command = command[:command.index("-f")] + ["-d", katapult_serial, "-s"]
-                report = run_logged(status_command, flash_log, timeout=30)
+                report = run_logged(katapult_status_command(command), flash_log, timeout=30)
                 verify_can_image_address(report, manifest)
             output = run_step(result, flash_result, "flash_firmware", command_words(plan, "flash_firmware"), flash_log, timeout=240)
             if "Verification Complete" not in output or "Programming Complete" not in output:

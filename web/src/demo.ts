@@ -29,11 +29,16 @@ const profiles = rows.map(([id, name, processor, chip, transport, communication]
 const devices = rows.map(([id, name, , chip, transport], index) => ({
   id, name: id, detected_chip: chip, transport, firmware_version: id === 'cartographer' ? 'CARTOGRAPHER v4 6.2.0' : previous,
   confirmed_profile: id, confirmed_by_user: true, confirmation_status: 'confirmed',
-  vendor_firmware: id === 'cartographer' ? { manager: 'cartographer', status: 'ok', current_version: '6.2.0', protocol: 'CAN' } : undefined,
+  vendor_firmware: id === 'cartographer' ? { manager: 'cartographer', status: 'ok', current_version: '6.2.0', protocol: 'CAN',
+    selected: { version: '6.2.0' }, available_versions: [
+      { version: '6.3.0', label: 'Cartographer v4 6.3.0', firmware: { full: {}, lite: {} } },
+      { version: '6.2.0', label: 'Cartographer v4 6.2.0', firmware: { full: {} } },
+    ], can_to_usb: { available_versions: [{ version: '6.2.0' }] } } : undefined,
   config_source: { file: 'printer.cfg', line: index * 3 + 1 }, can_interface: transport === 'can' ? 'can0' : undefined,
   canbus_uuid: transport === 'can' ? `01234567890${index}` : undefined,
   serial: transport === 'usb' ? '/dev/serial/by-id/usb-Klipper_demo-if00' : undefined,
-  actions: { can_build: true, can_flash: true, can_verify: true, vendor_managed: id === 'cartographer' },
+  actions: { can_build: id !== 'cartographer', can_flash: id !== 'cartographer', can_verify: true, vendor_managed: id === 'cartographer',
+    vendor_flash_ready: id === 'cartographer', cartographer_can_to_usb_ready: id === 'cartographer' },
   artifact_history: id === 'cartographer' ? [] : [{ ref: 'saved-demo', label: previous, exists: true, created_at: '2026-12-06T18:42:00Z' }],
   last_operation: id === 'ouroboros' ? { action: 'flash', status: 'ok', completed_at: '2026-12-06T18:42:13Z',
     log_tail: '18:42:11  ouroboros: programming complete\n18:42:12  ouroboros: MCU reconnected\n18:42:13  Klipper service restored' } : undefined,

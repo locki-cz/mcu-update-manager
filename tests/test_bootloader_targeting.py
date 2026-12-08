@@ -5,10 +5,27 @@ from tempfile import TemporaryDirectory
 import unittest
 from mcu_update_manager.dfu_flash import bootsel_target_command, verify_rp2040_uf2, verify_bootsel_transfer
 from mcu_update_manager.flash_firmware import verify_can_image_address
+from mcu_update_manager.flash_plan import katapult_status_command
 from mcu_update_manager.cartographer import cartographer_probe_version, select_vendor_firmware, version_options, CartographerFirmware
 
 
 class BootloaderTargetingTests(unittest.TestCase):
+    def test_status_uses_the_same_selected_image_and_device_as_the_write(self):
+        for target in (["-i", "can0", "-u", "5a66cbaa9878"], ["-d", "/dev/serial/by-id/usb-katapult_ebb-if00"]):
+            command = ["python", "/katapult/scripts/flashtool.py", *target, "-f", "/builds/ebb/job with spaces/klipper.bin"]
+            original = command[:]
+            status = katapult_status_command(command)
+            self.assertEqual(status, [*original, "-s"])
+            self.assertEqual(command, original)
+            self.assertEqual(status[status.index("-f") + 1], "/builds/ebb/job with spaces/klipper.bin")
+            self.assertNotIn("~/klipper/out/klipper.bin", status)
+
+    def test_status_never_uses_an_implicit_or_ambiguous_binary(self):
+        for arguments in ([], ["-f"], ["-f", "-u", "abc"], ["-f", ""],
+                          ["-f", "one.bin", "-f", "two.bin"], ["-f", "one.bin", "-r"]):
+            with self.subTest(arguments=arguments), self.assertRaises(ValueError):
+                katapult_status_command(["python", "flashtool.py", *arguments])
+
     def test_bootsel_zero_exit_without_a_target_is_not_a_success(self):
         with self.assertRaises(RuntimeError):
             verify_bootsel_transfer('Loaded UF2 image with 10 pages\nNo rp2040 in BOOTSEL mode was found', 1, 7)
@@ -65,6 +82,8 @@ class BootloaderTargetingTests(unittest.TestCase):
                         "artifact": {"elf_path": str(elf), "elf_sha256": hashlib.sha256(data).hexdigest(), "path": str(binary)}}
             report = "Katapult Connected\nMCU type: stm32g0b1xx\nApplication Start: 0x8002000\nStatus Request Complete"
             verify_can_image_address(report, manifest)
+            with self.assertRaises(ValueError):
+                verify_can_image_address(report.replace("stm32g0b1xx", "stm32h723xx"), manifest)
             with self.assertRaises(ValueError):
                 verify_can_image_address(report.replace("8002000", "8008000"), manifest)
             elf.write_bytes(b"changed")

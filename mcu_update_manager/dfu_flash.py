@@ -18,6 +18,7 @@ from .io_utils import atomic_write_json
 from .prepare_build import generate_klipper_dot_config, sanitize_path_part
 from .profiles import HardwareProfile, automatic_build_ready, load_profiles
 from .custom_profiles import is_custom_profile
+from .flash_plan import katapult_status_command
 
 
 def profile_catalog(profile_paths: list[str | Path], custom_profile_dir: str | Path | None = None, *, can_bitrate: str | None = None) -> list[dict[str, Any]]:
@@ -269,7 +270,7 @@ def dfu_flash(
                 if usb_bootloader:
                     if not serial.is_symlink() or not serial.exists():
                         raise RuntimeError("The selected USB Katapult is no longer connected.")
-                    verify_katapult_status(run_logged([*tool, "-s"], log_path), build_config)
+                    verify_katapult_status(run_logged(katapult_status_command(command), log_path), build_config)
                     requested = {line for line in config_for_target("klipper", build_config).splitlines() if line.startswith("CONFIG_")}
                     if not requested.issubset(set(config_path.read_text().splitlines())):
                         raise RuntimeError("Resolved firmware settings differ from the selected profile.")
