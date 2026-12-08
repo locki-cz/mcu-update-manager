@@ -18,9 +18,38 @@ from urllib.request import urlopen
 
 from .io_utils import atomic_write_json
 from .path_safety import vendor_firmware_path
+from .cfg_parser import ConfigSection, mcu_name_from_section, option_value
 
 
 SEMVER_RE = re.compile(r"(?P<version>\d+\.\d+\.\d+)")
+
+
+def cartographer_hardware_info(device: dict[str, Any], sections: list[ConfigSection] | None = None) -> dict[str, Any]:
+    firmware = str(device.get("firmware_version") or "")
+    revision = re.search(r"\bcartographer\s+v(\d+\.\d+)\b", firmware, re.I)
+    names = {str(device.get("name") or device.get("id") or "").casefold()}
+    section_name = str(device.get("mcu_section") or "")
+    if section_name:
+        names.add(mcu_name_from_section(section_name).casefold())
+    names.discard("")
+    sensors = []
+    for section in sections or []:
+        kind = section.name.split()[0].casefold()
+        if kind not in {"adxl345", "lis2dw"}:
+            continue
+        pin = (option_value(section, "cs_pin") or "").lstrip("!^~")
+        owner = pin.split(":", 1)[0] if ":" in pin else None
+        i2c_owner = option_value(section, "i2c_mcu")
+        if not any(value and value.casefold() in names for value in (owner, i2c_owner)):
+            continue
+        sensors.append({"type": kind.upper(), "section": section.name,
+                        "file": section.source, "line": section.line})
+    types = sorted({item["type"] for item in sensors})
+    return {"generation": cartographer_probe_version(device),
+            "revision": f"V{revision[1]}" if revision else None,
+            "configured_accelerometer": types[0] if len(types) == 1 else None,
+            "accelerometer_status": "configured" if len(types) == 1 else "conflicting" if types else "unknown",
+            "accelerometer_sources": sensors}
 
 
 @dataclass(frozen=True)
@@ -80,6 +109,7 @@ def inspect_cartographer_device(
         "catalog": str(catalog_path),
         "catalog_available": catalog_path.exists(),
         "probe_version": probe_version,
+        "hardware": cartographer_hardware_info(device),
         "protocol": protocol,
         "current_version": current_version,
         "identity": identity,

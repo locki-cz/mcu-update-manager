@@ -38,6 +38,9 @@ for (const [mode, actions] of [
   test(`Cartographer ${mode} exposes the legacy actions without allowing demo writes`, async ({ page }, testInfo) => {
     const controls = await openProbe(page, mode)
     await expect(controls).toBeVisible()
+    await expect(controls.locator('.cartographer-hardware')).toContainText('V4')
+    await expect(controls.locator('.cartographer-hardware')).toContainText('ADXL345')
+    await expect(controls.locator('.cartographer-hardware')).toContainText('6.2.0')
     for (const action of actions) {
       const button = controls.getByRole('button', { name: action, exact: true })
       await expect(button).toBeVisible()

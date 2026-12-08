@@ -1,6 +1,12 @@
 <template>
   <section class="cartographer-controls inspector-section">
     <h3>Cartographer firmware</h3>
+    <dl class="details cartographer-hardware">
+      <dt>Probe generation</dt><dd>{{ device.vendor_firmware?.hardware?.generation?.toUpperCase() || device.vendor_firmware?.probe_version?.toUpperCase() || 'Unknown' }}</dd>
+      <dt>Hardware revision</dt><dd>{{ device.vendor_firmware?.hardware?.revision || 'Not reported' }}</dd>
+      <dt>Running firmware</dt><dd>{{ device.vendor_firmware?.current_version || device.firmware_version || 'Unknown' }}</dd>
+      <dt>Accelerometer (config)</dt><dd>{{ device.vendor_firmware?.hardware?.configured_accelerometer || (device.vendor_firmware?.hardware?.accelerometer_status === 'conflicting' ? 'Conflicting configuration' : 'Not identified') }}</dd>
+    </dl>
     <v-select v-if="!engine.isCartographerDfu(device)" :value="selectedKey" :items="engine.cartographerVersionOptions(device)"
       item-text="label" item-value="value" label="Cartographer firmware" outlined dense hide-details
       :disabled="busy || !engine.cartographerVersionOptions(device).length" @change="engine.setCartographerFirmwareKey(device, $event)" />

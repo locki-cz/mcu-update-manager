@@ -1135,6 +1135,13 @@ interface McuUpdateManagerDevice {
         updated_at?: string
     }
     vendor_firmware?: {
+        hardware?: {
+            generation?: string | null
+            revision?: string | null
+            configured_accelerometer?: string | null
+            accelerometer_status?: string
+            accelerometer_sources?: Array<{ type: string; section: string; file: string; line: number }>
+        }
         available_versions?: Array<{
             firmware?: Record<string, unknown>
             label?: string

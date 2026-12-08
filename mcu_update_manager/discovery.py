@@ -9,7 +9,7 @@ import re
 import subprocess
 
 from .cfg_parser import KlipperConfigParser, mcu_name_from_section, option_value
-from .cartographer import inspect_cartographer_device
+from .cartographer import inspect_cartographer_device, cartographer_hardware_info
 from .devices import apply_confirmed_device, devices_by_id, load_devices
 from .firmware_source import inspect_firmware_sources
 from .moonraker import query_printer_objects
@@ -121,6 +121,7 @@ def discover(options: DiscoverOptions, profiles: list[HardwareProfile]) -> dict[
             identity = cartographer.get("identity") or {}
             if not device.get("firmware_version") and identity.get("firmware_version"):
                 device["firmware_version"] = identity["firmware_version"]
+            cartographer["hardware"] = cartographer_hardware_info(device, parsed_config.sections)
             device["vendor_firmware"] = cartographer
         devices.append(device)
 

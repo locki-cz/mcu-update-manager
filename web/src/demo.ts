@@ -30,6 +30,7 @@ const devices = rows.map(([id, name, , chip, transport], index) => ({
   id, name: id, detected_chip: chip, transport, firmware_version: id === 'cartographer' ? 'CARTOGRAPHER v4 6.2.0' : previous,
   confirmed_profile: id, confirmed_by_user: true, confirmation_status: 'confirmed',
   vendor_firmware: id === 'cartographer' ? { manager: 'cartographer', status: 'ok', current_version: '6.2.0', protocol: 'CAN',
+    probe_version: 'v4', hardware: { generation: 'v4', revision: null, configured_accelerometer: 'ADXL345', accelerometer_status: 'configured' },
     selected: { version: '6.2.0' }, available_versions: [
       { version: '6.3.0', label: 'Cartographer v4 6.3.0', firmware: { full: {}, lite: {} } },
       { version: '6.2.0', label: 'Cartographer v4 6.2.0', firmware: { full: {} } },

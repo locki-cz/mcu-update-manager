@@ -2,6 +2,7 @@
 
 ## v0.2.0 Beta.4 - 2026-12-08
 
+- Show Cartographer generation, reported hardware revision, running firmware and ADXL345/LIS2DW configuration bound to the probe MCU. Do not infer a physical sensor or V4 subrevision from firmware capabilities; unrelated toolhead accelerometers are excluded.
 - Restore Cartographer firmware selection directly in device details, including older/full/Lite versions and the existing CAN, USB, conversion/reconnection and DFU actions. Reuse shared backend readiness and confirmation workflows instead of generic Klipper saved-image controls.
 - Pass the exact selected image to Katapult status checks for CAN, USB-CAN bridges and USB application setup. Avoid comparing a toolhead with a stale default ~/klipper/out/klipper.bin. Preserve MCU, ELF and application-address checks.
 - Hide the page activity strip while the operation dialog is open, so progress and output are visible in one place. Restore the retained page output after Hide/Close without stopping the operation.
