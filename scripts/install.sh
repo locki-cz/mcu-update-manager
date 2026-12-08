@@ -372,7 +372,7 @@ if ! grep -Fqx "$INCLUDE" "$MOONRAKER_CONF"; then
     printf '\n%s\n' "$INCLUDE" >> "$MOONRAKER_CONF"
 fi
 echo 'Registering mcu-update-manager for automatic backend and catalog updates...'
-printf '\n[update_manager mcu-update-manager]\ntype: git_repo\nchannel: dev\npath: ~/mcu-update-manager\norigin: https://github.com/locki-cz/mcu-update-manager.git\nprimary_branch: main\nmanaged_services: moonraker, mcu-update-manager-worker\n' >> "$MOONRAKER_CONF"
+printf '\n[update_manager mcu-update-manager]\ntype: git_repo\nchannel: dev\npath: ~/mcu-update-manager\norigin: https://github.com/locki-cz/mcu-update-manager.git\nprimary_branch: main\nmanaged_services: moonraker\n' >> "$MOONRAKER_CONF"
 if "$new_aldis"; then
     printf '\n[update_manager aldis]\ntype: executable\nchannel: stable\nrepo: mjonuschat/aldis\npath: ~/aldis\nmanaged_services: aldis\n' >> "$MOONRAKER_CONF"
 else

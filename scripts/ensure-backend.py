@@ -17,6 +17,7 @@ import time
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 from install_safety import request, report_cartographer
+from mcu_update_manager.web_installation import unit_dependency, project_alias
 
 
 def same_loader(source, canonical):
@@ -96,6 +97,8 @@ def main():
             raise ValueError('An unexpected worker unit exists elsewhere; it was not replaced.')
     elif '# Managed by mcu-update-manager\n' not in worker.read_text() or f'WorkingDirectory={REPO}\n' not in worker.read_text() or command not in worker.read_text():
         raise ValueError('Existing worker is not owned by this checkout.')
+    alias = Path('/etc/systemd/system/mcu-update-manager.service')
+    alias_existed = project_alias(alias, worker)
     report_cartographer()
     if args.dry_run:
         print('Backend plan: preserve settings from', source, '; ensure owned loader/worker and a valid include.')
@@ -129,12 +132,20 @@ def main():
             content = (f'# Managed by mcu-update-manager\n[Unit]\nDescription=mcu-update-manager operation worker\nAfter=moonraker.service\n\n'
                        f'[Service]\nType=simple\nUser={user}\nWorkingDirectory={REPO}\nUMask=0077\n{command}'
                        'Restart=on-failure\nRestartSec=5\nKillMode=mixed\nTimeoutStopSec=infinity\n\n[Install]\nWantedBy=multi-user.target\n')
+        else:
+            content = worker.read_text()
+        content = unit_dependency(content, 'Install', 'Alias', 'mcu-update-manager.service')
+        if new_worker or content != worker.read_text():
             changes.write(worker, content.encode(), 0o644, True)
         lines = services.read_text().splitlines() if services.exists() else []
-        if 'mcu-update-manager-worker' not in lines:
-            changes.write(services, ('\n'.join([*lines, 'mcu-update-manager-worker']) + '\n').encode())
+        for name in ('mcu-update-manager-worker', 'mcu-update-manager'):
+            if name not in lines:
+                lines.append(name)
+        changes.write(services, ('\n'.join(lines) + '\n').encode())
         run('sudo', 'systemctl', 'daemon-reload')
         run('sudo', 'systemctl', 'enable', 'mcu-update-manager-worker')
+        if not project_alias(alias, worker):
+            raise ValueError('Project service alias was not created.')
         run('sudo', 'systemctl', 'restart', 'mcu-update-manager-worker')
         run('sudo', 'systemctl', 'restart', 'moonraker')
         for _ in range(40):
@@ -154,6 +165,9 @@ def main():
         if linked:
             component.unlink(missing_ok=True)
         changes.rollback()
+        if not alias_existed and alias.is_symlink():
+            project_alias(alias, worker)
+            run('sudo', 'rm', '--', alias)
         run('sudo', 'systemctl', 'daemon-reload')
         if not new_worker:
             run('sudo', 'systemctl', 'enable' if was_enabled else 'disable', 'mcu-update-manager-worker')

@@ -1006,6 +1006,8 @@ class McuUpdateManagerApiError extends Error {
 }
 
 interface FirmwareVersionOption {
+    version?: string
+    subject?: string
     available?: boolean
     flavour?: 'full' | 'lite'
     kind: string
@@ -1169,6 +1171,9 @@ interface McuUpdateManagerStatus {
     firmware_source?: {
         ref?: string
         repositories?: {
+            active_source?: string
+            default_project?: string
+            sources?: Array<{ name: string; project?: string; available?: boolean; version?: string; branch?: string; full_head?: string; remote?: string; tracked_dirty?: boolean }>
             update_available?: boolean
             version_options?: FirmwareVersionOption[]
         }
@@ -3037,15 +3042,16 @@ export default class McuUpdateManagerPanel extends Mixins(McuFrontendMixin) {
     }
 
     async switchFirmwareRef() {
-        const option = this.versionOptions.find((item) => item.value === this.selectedFirmwareRef)
-        const label = option?.label ?? this.selectedFirmwareRef
+        const targetRef = this.selectedFirmwareRef
+        const option = this.versionOptions.find((item) => item.value === targetRef)
+        const label = option?.label ?? targetRef
         let comparisonText: string
         let expectedCurrent: string
         let expectedSelected: string
         try {
             const preview = await this.fetchApi<{ status?: string; message?: string; comparison?: { current: string; selected: string; removed: { count: number; commits: string[] }; added: { count: number; commits: string[] } } }>(
                 '/machine/mcu-update-manager/compare_firmware_ref',
-                { body: JSON.stringify({ firmware_ref: this.selectedFirmwareRef }), headers: { 'Content-Type': 'application/json' }, method: 'POST' }
+                { body: JSON.stringify({ firmware_ref: targetRef }), headers: { 'Content-Type': 'application/json' }, method: 'POST' }
             )
             if (!preview.comparison) throw new Error(preview.message || 'Could not compare the selected versions.')
             expectedCurrent = preview.comparison.current
@@ -3073,7 +3079,7 @@ export default class McuUpdateManagerPanel extends Mixins(McuFrontendMixin) {
                 '/machine/mcu-update-manager/switch_firmware_ref',
                 {
                     body: JSON.stringify({
-                        firmware_ref: this.selectedFirmwareRef,
+                        firmware_ref: targetRef,
                         expected_current: expectedCurrent,
                         expected_selected: expectedSelected,
                     }),

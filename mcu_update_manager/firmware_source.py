@@ -87,7 +87,7 @@ def inspect_firmware_repo(options: FirmwareRepoOptions) -> dict[str, Any]:
         current_version=describe.stdout.strip() if describe.ok else None,
         current_head=head.stdout.strip() if head.ok else None,
         branch=branch.stdout.strip() if branch.ok else None,
-        upstream=upstream.stdout.strip() if upstream.ok else None,
+        upstream=upstream.stdout.strip() if upstream.ok else tracking.stdout.strip() if tracking and tracking.ok else None,
         return_branch=return_branch,
     )
 
@@ -380,7 +380,7 @@ def firmware_version_options(
         )
 
     for commit, label, subject in list_recent_revisions(root, upstream or "HEAD"):
-        options.append({"kind": "commit", "value": commit, "label": f"{label} · {subject}" if subject else label, "ref": commit, "subject": subject})
+        options.append({"kind": "commit", "value": commit, "version": label, "label": f"{label} · {subject}" if subject else label, "ref": commit, "subject": subject})
 
     for tag in list_recent_tags(root):
         options.append(

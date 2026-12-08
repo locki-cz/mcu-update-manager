@@ -2,6 +2,7 @@ import io
 import hashlib
 import runpy
 import json
+import configparser
 from pathlib import Path
 import zipfile
 from functools import partial
@@ -13,7 +14,7 @@ import pytest
 
 from mcu_update_manager.web_installation import (
     BEGIN, END, ORIGIN, SNIPPET, URL, distribution_files, extract_official_ui,
-    navigation, nginx_site, snippet, updater, verify_embedded_ownership,
+    navigation, nginx_site, snippet, updater, verify_embedded_ownership, unit_dependency, project_alias,
 )
 from mcu_update_manager.web_server import PublicUIHandler, public_file
 
@@ -25,7 +26,8 @@ def test_navigation_is_idempotent_and_preserves_other_projects():
     entries = json.loads(text)
     assert entries[0] == other
     assert entries[1]['href'] == URL
-    assert entries[1]['target'] == '_self'
+    assert entries[1]['target'] == '_blank'
+    assert 90 < entries[1]['position'] < other['position']
     assert entries[1]['icon'].startswith('M')
     assert json.loads(navigation(text, remove=True)) == [other]
 
@@ -42,9 +44,37 @@ def test_single_updater_covers_backend_catalogue_ui_and_services():
     assert updater(result, '/home/pi/mcu-update-manager') == result
     assert result.count('[update_manager mcu-update-manager]') == 1
     assert '[update_manager mcu-update-manager-web]' not in result
-    assert 'mcu-update-manager-web' in result.split('managed_services:')[1]
+    parsed = configparser.RawConfigParser()
+    parsed.read_string(result)
+    managed = parsed['update_manager mcu-update-manager']['managed_services'].split()
+    assert managed == ['moonraker', 'mcu-update-manager']
+    assert all(value in {'moonraker', 'klipper', 'mcu-update-manager'} for value in managed)
     assert '[update_manager aldis]' in result
     assert 'type: git_repo' in result
+
+
+def test_systemd_relationships_are_idempotent_and_preserve_stop_safety():
+    unit = '[Unit]\nDescription=Worker\n\n[Service]\nTimeoutStopSec=infinity\n\n[Install]\nWantedBy=multi-user.target\n'
+    aliased = unit_dependency(unit, 'Install', 'Alias', 'mcu-update-manager.service')
+    linked = unit_dependency(aliased, 'Unit', 'Wants', 'mcu-update-manager-web.service')
+    assert unit_dependency(linked, 'Install', 'Alias', 'mcu-update-manager.service') == linked
+    assert unit_dependency(linked, 'Unit', 'Wants', 'mcu-update-manager-web.service') == linked
+    assert 'TimeoutStopSec=infinity' in linked
+    assert 'WantedBy=multi-user.target' in linked
+
+
+def test_systemd_reset_does_not_remove_required_dependency():
+    unit = '[Unit]\nPartOf=mcu-update-manager-worker.service\nPartOf=\n[Service]\nType=simple\n'
+    result = unit_dependency(unit, 'Unit', 'PartOf', 'mcu-update-manager-worker.service')
+    assert result.index('PartOf=\n') < result.rindex('PartOf=mcu-update-manager-worker.service')
+
+
+def test_alias_never_overwrites_an_unowned_service(tmp_path):
+    alias = tmp_path / 'mcu-update-manager.service'
+    assert not project_alias(alias, tmp_path / 'worker.service')
+    alias.write_text('a different service')
+    with pytest.raises(ValueError, match='another installation'):
+        project_alias(alias, tmp_path / 'worker.service')
 
 
 def test_owned_old_registrations_are_consolidated():

@@ -25,8 +25,8 @@ def navigation(text, remove=False):
         raise ValueError('navi.json must contain a list of navigation objects.')
     result = [item for item in entries if item.get('href') != URL]
     if not remove:
-        result.append({'title': 'MCU Update Manager', 'href': URL, 'target': '_self',
-                       'position': 96, 'icon': ICON})
+        result.append({'title': 'MCU Update Manager', 'href': URL, 'target': '_blank',
+                       'position': 94, 'icon': ICON})
     return json.dumps(result, indent=2, ensure_ascii=False) + '\n'
 
 
@@ -49,7 +49,39 @@ def updater(text, repo):
             kept.append(section)
     return ''.join(kept).rstrip() + ('\n\n[update_manager mcu-update-manager]\n'
         'type: git_repo\nchannel: dev\npath: ' + repo + '\norigin: ' + ORIGIN + '\n'
-        'primary_branch: main\nmanaged_services: moonraker, mcu-update-manager-worker, mcu-update-manager-web\n')
+        'primary_branch: main\nmanaged_services:\n  moonraker\n  mcu-update-manager\n')
+
+
+def unit_dependency(text, section, key, value):
+    """Append one systemd relationship without rewriting unrelated directives."""
+    pattern = re.compile(r'(?ms)^\[' + re.escape(section) + r'\]\n(.*?)(?=^\[|\Z)')
+    matches = list(pattern.finditer(text))
+    if len(matches) != 1:
+        raise ValueError(f'Expected exactly one [{section}] section in the owned unit.')
+    match = matches[0]
+    body = match.group(1)
+    active = set()
+    for line in body.splitlines():
+        if line.startswith(key + '='):
+            items = line.split('=', 1)[1].split()
+            if not items:
+                active.clear()
+            else:
+                active.update(items)
+    if value in active:
+        return text
+    updated = body.rstrip() + f'\n{key}={value}\n\n'
+    return text[:match.start(1)] + updated + text[match.end(1):]
+
+
+def project_alias(path, worker):
+    """The updater's allowed project name must alias only our owned worker."""
+    path = Path(path)
+    if not path.exists() and not path.is_symlink():
+        return False
+    if not path.is_symlink() or path.resolve() != Path(worker).resolve():
+        raise ValueError('mcu-update-manager.service is already owned by another installation.')
+    return True
 
 
 def _tokens(text):

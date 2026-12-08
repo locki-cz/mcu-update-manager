@@ -4,12 +4,20 @@
 
 These captures show the actual compiled application in **read-only demo mode**.
 Devices and historical events are illustrative, not evidence of live flashing.
-The app has its own Devices, History, Hardware profiles and Settings views.
+The app has its own Devices, Klipper / Kalico, History, Hardware profiles and Settings views.
 Its Mainsail sidebar link is installed separately from the Machine page.
 
 ![Standalone device inventory and hardware inspector](standalone-devices.png)
 
 ![Standalone operation history](standalone-history.png)
+
+## Klipper / Kalico Versions
+
+Recent commits, releases and branches have separate lists. Select a revision to
+see its full subject and the commits added/removed against the current checkout.
+The actual host change still requires explicit confirmation and an idle printer.
+
+![Host revision selection and change comparison in read-only demo mode](standalone-klipper.png)
 
 ## Archived Embedded Panel
 

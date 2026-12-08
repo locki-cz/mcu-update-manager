@@ -39,12 +39,35 @@ body, .v-application, .v-application input, .v-application button, .v-applicatio
 main { max-width: 1800px; margin: auto; padding: 26px 28px 20px; }
 .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 42px; margin-bottom: 24px; }
 .page-tools { display: flex; align-items: center; gap: 10px; }
-.advanced-switch { padding-top: 0; margin: 0 0 0 6px; }
-.advanced-switch .v-label { color: inherit; }
 .split-view { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 310px); align-items: start; }
 .inventory { min-width: 0; padding-right: 18px; }
-.source-toolbar { display: flex; gap: 12px; align-items: center; padding-bottom: 18px; }
-.source-toolbar .v-select { max-width: 550px; }
+.device-tools summary { cursor: pointer; margin-bottom: 12px; font-size: 13px; }
+.host-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-bottom: 24px; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+.host-summary dt { font-size: 12px; margin-bottom: 6px; }
+.host-summary dd { font-size: 14px; }
+.host-toolbar { display: flex; gap: 16px; align-items: center; margin-bottom: 20px; }
+.host-toolbar .v-tabs { flex: 1 1 450px; min-width: 0; }
+.host-toolbar .v-tab { font-size: 13px; text-transform: none; }
+.host-toolbar .v-text-field { flex: 0 1 320px; min-width: 150px; }
+.host-version-layout { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 24px; align-items: start; }
+.revision-list { border-top: 1px solid var(--line); min-width: 0; max-height: 600px; overflow: auto; }
+.revision-row { display: flex; align-items: start; gap: 12px; width: 100%; text-align: left; padding: 18px 12px; border-bottom: 1px solid var(--line); color: inherit; }
+.revision-row > div { flex: 1; min-width: 0; }
+.revision-row strong { display: block; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.revision-row span, .revision-row small { display: block; margin-top: 5px; font-size: 13px; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
+.revision-row small { font-size: 11px; font-family: monospace; }
+.revision-row:hover { background: var(--raised); }
+.revision-row.selected { background: var(--selection); }
+.revision-current { flex-shrink: 0; font-size: 11px !important; }
+.commit-sha { font-family: monospace; font-size: 12px; }
+.commit-message { overflow-wrap: anywhere; line-height: 1.6; }
+.host-version-inspector .v-btn { max-width: 100%; }
+.commit-comparison { padding-top: 24px; margin-top: 28px; border-top: 1px solid var(--line); }
+.commit-comparison > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
+.comparison-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+.comparison-columns h3 { margin-bottom: 16px; }
+.comparison-columns ul { list-style: none; padding: 0; }
+.comparison-columns li { padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere; line-height: 1.5; }
 .device-table-head, .device-row { display: grid; grid-template-columns: minmax(185px, 1.35fr) minmax(75px, .55fr) minmax(160px, 1fr) 126px; gap: 12px; align-items: center; }
 .device-table-head { font-size: 12px; color: var(--muted); padding: 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .device-row { border-bottom: 1px solid var(--line); min-height: 94px; padding: 14px 12px; cursor: pointer; }
@@ -167,7 +190,12 @@ dd { margin: 0; overflow-wrap: anywhere; }
   .page-heading { flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
   .page-tools { flex-wrap: wrap; gap: 9px; }
   .page-tools .v-btn { font-size: 12px; }
-  .page-tools .advanced-switch { margin-left: 0; }
+  .host-summary { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .host-toolbar { flex-wrap: wrap; gap: 12px; }
+  .host-toolbar .v-tabs { flex-basis: 100%; }
+  .host-toolbar .v-text-field { flex: 1; }
+  .host-version-layout, .comparison-columns { grid-template-columns: minmax(0, 1fr); }
+  .host-version-inspector { padding: 24px 0 0; border-left: 0; border-top: 1px solid var(--line); }
   .v-application h1 { font-size: 22px; }
   .device-table-head { display: none; }
   .device-row { grid-template-columns: minmax(0, 1fr) 118px; min-height: 120px; padding: 16px 9px; gap: 10px; }

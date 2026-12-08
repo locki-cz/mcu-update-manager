@@ -30,7 +30,7 @@ matches that tag. It does not reset local branches to force a downgrade.
 
 ## Navigation
 
-After Ctrl+F5, open **MCU Update Manager** in the Mainsail sidebar.
+After Ctrl+F5, open **MCU Update Manager** in the Mainsail sidebar. It opens a new tab.
 The installer merges its entry into `printer_data/config/.theme/navi.json`
 without removing Wobblescope, Phase Correction or other entries.
 
@@ -86,8 +86,17 @@ channel: dev
 path: ~/mcu-update-manager
 origin: https://github.com/locki-cz/mcu-update-manager.git
 primary_branch: main
-managed_services: moonraker, mcu-update-manager-worker, mcu-update-manager-web
+managed_services:
+  moonraker
+  mcu-update-manager
 ```
+
+The project service name is a systemd alias for the owned worker. The worker
+starts the static web service, which follows worker restarts with `PartOf`;
+an unrelated web-service failure does not restart the worker. Moonraker therefore
+manages only its own service and the allowed project name, not unsupported
+arbitrary service names. Re-run the installer once when upgrading from Beta.0
+to create the alias and replace its invalid comma-separated list.
 
 After the one-time setup, update **mcu-update-manager** in the standard Update
 Manager. The same Git revision contains backend code, profiles and prebuilt

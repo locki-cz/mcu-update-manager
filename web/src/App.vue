@@ -19,7 +19,6 @@
             <template v-if="view === 'devices'">
               <v-btn small outlined color="primary" :loading="core && core.loading" :disabled="!core || busy || (blocked && !connection.demo)" @click="scan"><v-icon left small>{{ icons.scan }}</v-icon>Scan</v-btn>
               <v-btn small outlined color="primary" :disabled="!core || busy || (blocked && !connection.demo)" @click="core?.openDeviceWizard()"><v-icon left small>{{ icons.add }}</v-icon>Add device</v-btn>
-              <v-switch v-model="advanced" dense hide-details class="advanced-switch" label="Advanced" />
             </template>
             <template v-if="view === 'history'"><v-btn icon title="Refresh history" aria-label="Refresh history" :loading="historyLoading" @click="loadHistory"><v-icon>{{ icons.refresh }}</v-icon></v-btn><v-btn small outlined :disabled="!events.length" @click="exportHistory"><v-icon left small>{{ icons.download }}</v-icon>Export</v-btn></template>
             <v-btn v-if="view === 'profiles'" small outlined color="primary" :disabled="!core || blocked || busy" @click="core?.openCustomProfile()"><v-icon left small>{{ icons.add }}</v-icon>Custom profile</v-btn>
@@ -31,15 +30,11 @@
 
           <section v-if="view === 'devices' && core" class="devices-view split-view" :class="{ 'has-selection': detailOpen }">
             <div class="inventory">
-              <div v-if="advanced && core" class="source-toolbar">
-                <v-select v-model="core.selectedFirmwareRef" :items="core.versionOptions" item-text="label" item-value="value" label="Klipper / Kalico source" outlined dense hide-details :disabled="busy || blocked" />
-                <v-btn icon title="Review host source change" aria-label="Review host source change" :disabled="blocked || busy || !core.canSwitchFirmwareRef" @click="core.switchFirmwareRef()"><v-icon>{{ icons.branch }}</v-icon></v-btn>
-              </div>
               <div class="device-table" role="table" aria-label="MCU devices">
                 <div class="device-table-head" role="row"><span>Device</span><span>Connection</span><span>Installed → Target</span><span /></div>
-                <div v-for="device in devices" :key="device.id" class="device-row" :class="{ selected: device.id === selectedDeviceId }" role="row" tabindex="0" @click="selectDevice(device.id)" @keydown.enter="selectDevice(device.id)">
-                  <div class="device-identity"><img class="mcu-icon" :src="'./mcu-icon.png'" alt=""><div><strong>{{ device.id }}</strong><span>{{ core.basicHardwareName(device) }}</span><small v-if="advanced">{{ device.detected_chip || 'Unknown MCU' }}</small></div></div>
-                  <div class="device-connection">{{ connectionLabel(device) }}<small v-if="advanced">{{ device.canbus_uuid || device.serial || device.display_id }}</small></div>
+                <div v-for="device in devices" :key="device.id" class="device-row" :class="{ selected: device.id === selectedDevice?.id }" role="row" tabindex="0" @click="selectDevice(device.id)" @keydown.enter="selectDevice(device.id)">
+                  <div class="device-identity"><img class="mcu-icon" :src="'./mcu-icon.png'" alt=""><div><strong>{{ device.id }}</strong><span>{{ core.basicHardwareName(device) }}</span></div></div>
+                  <div class="device-connection">{{ connectionLabel(device) }}</div>
                   <div class="device-version">{{ core.basicVersionText(device) }}</div>
                   <div class="device-action" @click.stop>
                     <span v-if="core.aldisDevice(device)?.state === 'current'" class="current-status"><v-icon small color="success">{{ icons.check }}</v-icon>Up to date</span>
@@ -64,13 +59,15 @@
                 <div v-if="core.aldisDevice(selectedDevice)?.message" class="status-message">{{ core.aldisDevice(selectedDevice)?.message }}</div>
                 <div class="inspector-section"><h3>Latest operation</h3><template v-if="selectedDevice.last_operation"><p>{{ dateTime(selectedDevice.last_operation.completed_at || selectedDevice.last_operation.started_at) }}</p><span :class="selectedDevice.last_operation.status === 'ok' ? 'good' : 'warning-text'">{{ selectedDevice.last_operation.status }}</span></template><p v-else class="muted">No recorded operation</p><v-btn text small color="primary" class="flush-button" @click="deviceHistory(selectedDevice.id)"><v-icon left small>{{ icons.history }}</v-icon>Open device history</v-btn></div>
                 <div class="inspector-shortcuts"><v-btn text small @click="openSettings(selectedDevice)"><v-icon small>{{ icons.settings }}</v-icon>Settings</v-btn><v-btn text small @click="showConnection = true"><v-icon small>{{ icons.link }}</v-icon>Connection</v-btn><v-btn text small @click="openLog(selectedDevice)"><v-icon small>{{ icons.log }}</v-icon>Logs</v-btn></div>
-                <div v-if="advanced" class="inspector-section"><v-btn small text :disabled="blocked || busy || !selectedDevice.actions?.can_verify" @click="core.runDeviceAction('verify', selectedDevice)">Verify connection</v-btn><v-btn small text :disabled="blocked || busy || !selectedDevice.actions?.can_build" @click="core.runDeviceAction('build', selectedDevice)">Build</v-btn><v-btn small text color="warning" :disabled="blocked || busy || !core.canFlashDevice(selectedDevice)" @click="core.flashDevice(selectedDevice)">Review flash</v-btn></div>
+                <details class="inspector-section device-tools"><summary>Device actions</summary><v-btn small text :disabled="blocked || busy || !selectedDevice.actions?.can_verify" @click="core.runDeviceAction('verify', selectedDevice)">Verify connection</v-btn><v-btn small text :disabled="blocked || busy || !selectedDevice.actions?.can_build" @click="core.runDeviceAction('build', selectedDevice)">Build</v-btn><v-btn small text color="warning" :disabled="blocked || busy || !core.canFlashDevice(selectedDevice)" @click="core.flashDevice(selectedDevice)">Review flash</v-btn></details>
               </div>
               <div v-else class="inspector-section"><h3>Saved firmware images</h3><v-select :value="core.selectedArtifactRef(selectedDevice)" :items="core.artifactHistoryOptions(selectedDevice)" item-text="text" item-value="value" label="Firmware image" outlined dense hide-details @change="core.setSelectedArtifactRef(selectedDevice, $event)" /><p v-if="!selectedDevice.artifact_history?.length" class="muted mt-3">No retained image is available for this device.</p><v-btn outlined color="primary" class="mt-4" :disabled="blocked || busy || !selectedDevice.confirmed_by_user || !core.selectedArtifactRef(selectedDevice)" @click="core.flashSelectedArtifact(selectedDevice)"><v-icon small left>{{ icons.rollback }}</v-icon>Review rollback</v-btn>
                 <template v-if="core.isCartographer(selectedDevice)"><h3 class="mt-6">Cartographer firmware</h3><v-select :value="core.selectedCartographerFirmwareKeys[selectedDevice.id]" :items="core.cartographerVersionOptions(selectedDevice)" item-text="label" item-value="value" outlined dense label="Version" @change="core.setCartographerFirmwareKey(selectedDevice, $event)" /><v-btn outlined small color="primary" :disabled="blocked || busy || !core.canFlashDevice(selectedDevice)" @click="core.flashDevice(selectedDevice)">Review update</v-btn></template>
               </div>
             </aside>
           </section>
+
+          <host-versions v-if="view === 'klipper' && core" :engine="core" />
 
           <section v-if="view === 'history'" class="history-view">
             <div class="history-toolbar"><v-select v-model="historyDevice" :items="deviceFilters" label="Device" outlined dense hide-details /><v-select v-model="historyResult" :items="[{ text: 'All results', value: '' }, { text: 'Successful', value: 'ok' }, { text: 'Failed / interrupted', value: 'failed' }]" label="Result" outlined dense hide-details /><v-text-field v-model="historySearch" label="Search history" :prepend-inner-icon="icons.search" outlined dense hide-details clearable /></div>
@@ -110,6 +107,7 @@
 <script lang="ts">
 import { Component, Vue, Watch } from 'vue-property-decorator'
 import McuEngine from './generated/McuUpdateManagerPanel.vue'
+import HostVersions from './HostVersions.vue'
 import { connection } from './connection'
 import { mdiChip, mdiHistory, mdiLayersOutline, mdiCogOutline, mdiArrowLeft, mdiMenu, mdiRadar, mdiPlus,
   mdiRefresh, mdiDownload, mdiMagnify, mdiCheckCircleOutline, mdiAlertOutline, mdiArrowUpBoldCircleOutline,
@@ -123,9 +121,9 @@ interface HistoryDevice { name: string; status: string; message?: string; before
 interface HistoryEvent { id: string; source: string; action: string; status: string; device_id?: string; started_at?: string;
   completed_at?: string; error?: string; before_version?: string; target_ref?: string; profile_id?: string; devices?: HistoryDevice[];
   messages?: Array<{ device?: string; message: string }> }
-type View = 'devices' | 'history' | 'profiles' | 'settings'
+type View = 'devices' | 'klipper' | 'history' | 'profiles' | 'settings'
 
-@Component({ components: { McuEngine } })
+@Component({ components: { McuEngine, HostVersions } })
 export default class App extends Vue {
   connection = connection
   state = connection.state
@@ -134,12 +132,11 @@ export default class App extends Vue {
     check: mdiCheckCircleOutline, warning: mdiAlertOutline, update: mdiArrowUpBoldCircleOutline, shield: mdiShieldCheckOutline,
     link: mdiLinkVariant, log: mdiFileDocumentOutline, chevron: mdiChevronRight, down: mdiChevronDown, rollback: mdiUndoVariant,
     close: mdiClose, external: mdiOpenInNew, flag: mdiFlagOutline, logout: mdiLogout, branch: mdiSourceBranch }
-  navigation = [{ id: 'devices', label: 'Devices', icon: mdiChip }, { id: 'history', label: 'History', icon: mdiHistory },
+  navigation = [{ id: 'devices', label: 'Devices', icon: mdiChip }, { id: 'klipper', label: 'Klipper / Kalico', icon: mdiSourceBranch }, { id: 'history', label: 'History', icon: mdiHistory },
     { id: 'profiles', label: 'Hardware profiles', icon: mdiLayersOutline }, { id: 'settings', label: 'Settings', icon: mdiCogOutline }]
   view: View = 'devices'
   core: Engine | null = null
   mobileNav = false
-  advanced = false
   settingsSections: Array<'klipper' | 'katapult'> = ['klipper', 'katapult']
   selectedDeviceId = ''
   detailOpen = false

@@ -1,4 +1,4 @@
-# Standalone Panel: v0.2.0 Beta
+# Standalone Panel: v0.2.0 Beta.1
 
 The root installer registers this independent application in Mainsail navigation
 and nginx. A single `mcu-update-manager` Git updater covers backend, profiles and

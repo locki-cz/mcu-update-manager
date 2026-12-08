@@ -1,5 +1,11 @@
 const previous = 'v2026.12.00-1'
 const target = 'v2026.12.00-3'
+const revisions = [
+  { kind: 'current', label: `Current (${target})`, value: 'current', ref: 'c'.repeat(40) },
+  { kind: 'branch', label: 'Branch main', value: 'main', ref: 'main' },
+  ...[['c', target, 'Update USB reconnect handling'], ['b', 'v2026.12.00-2', 'Improve temperature reporting'], ['a', previous, 'Adjust CAN startup timing']].map(([sha, version, subject]) => ({ kind: 'commit', label: `${version} · ${subject}`, version, subject, value: sha.repeat(40), ref: sha.repeat(40) })),
+  { kind: 'tag', label: 'v2026.12.00', value: 'v2026.12.00', ref: 'v2026.12.00' },
+]
 const rows = [
   ['mcu', 'Manta M8P V2.0 USB-CAN bridge', 'STM32H723', 'stm32h723xx', 'can', 'usb_to_canbus_bridge'],
   ['ebb', 'BTT EBB36 Gen2', 'STM32G0B1', 'stm32g0b1xx', 'can', 'canbus'],
@@ -45,10 +51,17 @@ const history = { scope: 'Illustrative data. No printer is connected in demo mod
 export function demoFetch(path: string, init?: RequestInit): Response {
   const isStatus = path === '/server/extensions/request' && JSON.parse(String(init?.body || '{}')).method === 'status'
   const method = init?.method?.toUpperCase() || 'GET'
-  if (!['GET', 'HEAD'].includes(method) && !(method === 'POST' && isStatus)) return new Response(JSON.stringify({ error: { message: 'Demo mode is read-only. No command was sent.' } }), { status: 403 })
+  const isComparison = path === '/machine/mcu-update-manager/compare_firmware_ref'
+  if (!['GET', 'HEAD'].includes(method) && !(method === 'POST' && (isStatus || isComparison))) return new Response(JSON.stringify({ error: { message: 'Demo mode is read-only. No command was sent.' } }), { status: 403 })
   let result: unknown = {}
   if (path.includes('/mcu-update-manager/status')) result = { devices, profile_catalog: profiles, firmware_source: { ref: 'current', repositories: {
-    version_options: [{ kind: 'current', label: `Current (${target})`, value: 'current' }, { kind: 'branch', label: 'Branch main', value: 'main' }], update_available: false } }, discovery: { scanned_at: '2026-12-07T10:30:00Z' } }
+    active_source: 'klipper', default_project: 'kalico', sources: [{ name: 'klipper', project: 'kalico', version: target, branch: 'main', full_head: 'c'.repeat(40), remote: 'https://github.com/KalicoCrew/kalico.git', tracked_dirty: false }],
+    version_options: revisions, update_available: false } }, discovery: { scanned_at: '2026-12-07T10:30:00Z' } }
+  else if (isComparison) {
+    const ref = JSON.parse(String(init?.body || '{}')).firmware_ref
+    const selected = /^[a-f0-9]{40}$/.test(ref) ? ref : ref === 'main' ? 'c'.repeat(40) : 'a'.repeat(40)
+    result = { comparison: { current: 'c'.repeat(40), selected, removed: selected === 'c'.repeat(40) ? { count: 0, commits: [] } : { count: 2, commits: ['cccccccccccc Update USB reconnect handling', 'bbbbbbbbbbbb Improve temperature reporting'] }, added: { count: 0, commits: [] } } }
+  }
   else if (path.endsWith('/protocol')) result = { api_version: 2, worker_ready: true }
   else if (path.endsWith('/history')) result = history
   else if (path.endsWith('/operation')) result = { status: 'idle', job: null, operation: null }

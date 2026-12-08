@@ -118,7 +118,7 @@ def main():
             subprocess.run(['sudo', 'rm', '-f', str(worker_unit)], check=True)
             subprocess.run(['sudo', 'systemctl', 'daemon-reload'], check=True)
             if services.exists():
-                services.write_text('\n'.join(line for line in services.read_text().splitlines() if line.strip() != 'mcu-update-manager-worker') + '\n')
+                services.write_text('\n'.join(line for line in services.read_text().splitlines() if line.strip() not in {'mcu-update-manager-worker', 'mcu-update-manager'}) + '\n')
         conf.write_text(updated)
         if owned:
             component.unlink()

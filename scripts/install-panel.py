@@ -25,7 +25,7 @@ sys.path.insert(0, str(REPO))
 from mcu_update_manager.path_safety import contained_path
 from mcu_update_manager.web_installation import (
     BEGIN, ORIGIN, SNIPPET, URL, distribution_files, extract_official_ui,
-    navigation, nginx_site, snippet, updater, verify_embedded_ownership,
+    navigation, nginx_site, snippet, updater, verify_embedded_ownership, unit_dependency, project_alias,
 )
 from install_safety import check_printer_and_agent, request, report_cartographer
 
@@ -290,17 +290,21 @@ def main():
     expected_worker = f'ExecStart={home}/moonraker-env/bin/python -m mcu_update_manager.worker --journal {REPO}/cache/operation.json\n'
     if not unit.is_file() or '# Managed by mcu-update-manager' not in unit.read_text() or f'WorkingDirectory={REPO}\n' not in unit.read_text() or expected_worker not in unit.read_text():
         raise ValueError('The matching owned worker service is required. Existing service was not replaced.')
+    if not project_alias('/etc/systemd/system/mcu-update-manager.service', unit):
+        raise ValueError('The project service alias is missing; rerun the complete installer.')
+    worker_content = unit_dependency(unit.read_text(), 'Unit', 'Wants', 'mcu-update-manager-web.service')
     user = run('id', '-un', capture_output=True, text=True).stdout.strip()
     if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_-]*', user):
         raise ValueError('Unsupported service user.')
     web_unit = Path('/etc/systemd/system/mcu-update-manager-web.service')
     safe_root_file(web_unit)
     web_content = (f'# Managed by mcu-update-manager standalone\n[Unit]\nDescription=mcu-update-manager static web UI\n'
-                   f'After=network.target\n\n[Service]\nType=simple\nUser={user}\nWorkingDirectory={REPO}\n'
+                   f'After=network.target\nPartOf=mcu-update-manager-worker.service\n\n[Service]\nType=simple\nUser={user}\nWorkingDirectory={REPO}\n'
                    f'ExecStart={home}/moonraker-env/bin/python -m mcu_update_manager.web_server --root {static} --port 7143\n'
                    'Restart=on-failure\nRestartSec=3\nNoNewPrivileges=true\nPrivateTmp=true\nProtectSystem=strict\n'
                    'ProtectHome=read-only\n\n[Install]\nWantedBy=multi-user.target\n')
-    if web_unit.exists() and web_unit.read_text() != web_content:
+    old_web_content = web_content.replace('PartOf=mcu-update-manager-worker.service\n', '')
+    if web_unit.exists() and web_unit.read_text() not in {web_content, old_web_content}:
         raise ValueError('An edited or unowned web service exists; nothing was overwritten.')
     if not web_unit.exists():
         try:
@@ -313,7 +317,7 @@ def main():
     if 'mcu-update-manager-web' not in service_lines:
         service_lines.append('mcu-update-manager-web')
     watched = {path: path.read_bytes() if path.exists() else None
-               for path in [*site_updates, Path(SNIPPET), web_unit, services]}
+               for path in [*site_updates, Path(SNIPPET), web_unit, services, unit]}
     watched.update({conf: original_conf, navi: original_navi})
     print('Plan: standalone sidebar entry; one Git updater for backend, profiles and bundled UI.')
     print('Old embedded frontends to back up and restore to official:', ', '.join(name for name, _ in legacy) or 'none')
@@ -347,6 +351,7 @@ def main():
             changes.write(conf, new_conf.encode())
             changes.write(services, ('\n'.join(service_lines) + '\n').encode())
             changes.write(web_unit, web_content.encode(), 0o644, True)
+            changes.write(unit, worker_content.encode(), 0o644, True)
             run('sudo', 'systemctl', 'daemon-reload')
             run('sudo', 'systemctl', 'enable', '--now', 'mcu-update-manager-web')
             run('sudo', 'systemctl', 'restart', 'mcu-update-manager-web')
@@ -403,11 +408,15 @@ def main():
             registration = active.get('update_manager mcu-update-manager', {})
             if registration.get('origin') != ORIGIN or Path(registration.get('path', '')).expanduser().resolve() != REPO:
                 raise ValueError('Moonraker did not load the project updater.')
+            if registration.get('managed_services') != ['moonraker', 'mcu-update-manager']:
+                raise ValueError('Moonraker did not accept the project managed-service list.')
+            run('systemctl', 'is-active', '--quiet', 'mcu-update-manager')
             inventory = request('/machine/mcu-update-manager/status?configured_only=true')
             if not isinstance(inventory.get('devices'), list) or not isinstance(inventory.get('profile_catalog'), list):
                 raise ValueError('MCU device/profile catalogue could not be loaded.')
             idle()
             run('sudo', 'systemctl', 'reload', 'nginx')
+            run('systemctl', 'is-active', '--quiet', 'mcu-update-manager-web')
             receipt = home / 'printer_data/config/mcu-update-manager/standalone-installation.json'
             changes.write(receipt, json.dumps({'schema': 1, 'root': str(static),
                 'sites': list(map(str, site_updates)), 'backup': str(backup)}, indent=2).encode())

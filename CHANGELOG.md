@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.0 Beta.1 - 2026-12-08
+
+- Open MCU Manager from the Mainsail sidebar in a new tab; place its link between Machine and Wobblescope.
+- Remove the standalone Advanced switch. Add a dedicated Klipper / Kalico page with separate recent commits, releases and branches, full commit subjects and read-only added/removed change previews.
+- Keep revision selection independent of inventory refreshes, and bind a confirmed host switch to the exact originally selected target. Host changes still require idle checks and explicit confirmation.
+- Fix Moonraker managed-service validation: use a whitespace-separated list containing only Moonraker and the project service name. An owned systemd alias and dependencies restart the worker and web service together without a separate updater.
+- Keep newly fetched upstream revisions visible while browsing a pinned checkout. Retain the old embedded sources only as an archive.
+
 ## v0.2.0 Beta - 2026-12-08
 
 - Add a standalone, responsive web application with Devices, History, Hardware profiles and Settings views, matching the Mainsail typography and using the supplied MCU icon.
