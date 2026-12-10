@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
-import type McuEngine from '../src/generated/McuUpdateManagerPanel.vue'
+import type McuEngine from '../src/services/FirmwareController'
 
 async function openProbe(page: Page, transport: string) {
-  await page.goto('/?demo=1')
+  await page.goto('/?demo=1#/devices')
   await page.locator('.device-row').first().waitFor()
   await page.evaluate(mode => {
     type VM = { $root: VM; $children: VM[]; $options: { name?: string } }
@@ -11,7 +11,7 @@ async function openProbe(page: Page, transport: string) {
     let engine: InstanceType<typeof McuEngine> | undefined
     while (queue.length) {
       const current = queue.shift()!
-      if (current.$options.name === 'McuUpdateManagerPanel') { engine = current as unknown as typeof engine; break }
+      if (current.$options.name === 'FirmwareController') { engine = current as unknown as typeof engine; break }
       queue.push(...current.$children)
     }
     const device = engine?.devices.find(row => row.id === 'cartographer')
@@ -26,6 +26,7 @@ async function openProbe(page: Page, transport: string) {
     if (mode === 'pending_can') device.workflow = { conversion_id: 'demo', status: 'can_uuid_detected' }
   }, transport)
   await page.locator('.device-row').filter({ hasText: 'cartographer' }).click()
+  await page.getByRole('link', { name: 'firmware', exact: true }).click()
   return page.locator('.cartographer-controls')
 }
 

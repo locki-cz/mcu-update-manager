@@ -1,5 +1,11 @@
 # Installation, Updates and Removal
 
+Development note: the routed UX redesign is tracked in
+[UX & Architecture Redesign](ux-architecture-redesign.md). It retains the same
+installer, backend protocol, single Moonraker updater and prebuilt `ui/` delivery.
+It does not require rebuilding or modifying Mainsail/Fluidd. Do not treat this
+unreleased development branch as a new release.
+
 ## Install
 
 Run on an **idle printer** as its normal user, not root:

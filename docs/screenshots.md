@@ -1,6 +1,17 @@
 # Interface tour
 
-## Standalone v0.2.0 Beta
+## Routed Redesign (Unreleased)
+
+Add Device now uses normal pages and reversible stages. These captures use local
+read-only demo fixtures, not a live printer and not evidence of firmware success.
+The fourth stage shows both application and Katapult parameters before the human
+hardware check. Actual programming is tracked separately in Activity.
+
+![Routed setup review on desktop](redesign-setup-desktop.png)
+
+![Routed setup review on a narrow phone](redesign-setup-mobile.png)
+
+## Earlier Standalone v0.2.0 Beta
 
 These captures show the actual compiled application in **read-only demo mode**.
 Devices and historical events are illustrative, not evidence of live flashing.

@@ -42,7 +42,7 @@
 <script lang="ts">
 import { Component, Prop, Vue } from 'vue-property-decorator'
 import { mdiFlash, mdiUsb, mdiSwapHorizontal } from '@mdi/js'
-import McuEngine from './generated/McuUpdateManagerPanel.vue'
+import McuEngine from './services/FirmwareController'
 import { connection } from './connection'
 
 type Engine = InstanceType<typeof McuEngine>

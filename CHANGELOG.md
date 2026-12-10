@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased - UX Redesign - 2026-12-11
+
+- Replace workflow dialogs and mobile overlays with routed pages, browser history and device/operation deep links.
+- Add staged hardware setup with board-specific boot instructions, fresh discovery and backend-verified USB Katapult continuation. Human hardware confirmation remains mandatory.
+- Share firmware review pages, retain single-use server plans and restore operation output/recovery without replaying a flash. Show per-device Aldis results without confusing them with old manager jobs.
+- Separate device, wizard, review and operation state; keep the embedded UI archived for explicit migration only. Update documentation and prebuilt GUI for the existing Moonraker Git updater.
+- Verified locally: 203 browser tests, 37 unit tests, 269 backend tests (5 platform skips), TypeScript and production build. Real-printer acceptance remains required; no hardware was flashed during development.
+
 ## v0.2.0 Beta.4 - 2026-12-08
 
 - Show Cartographer generation, reported hardware revision, running firmware and ADXL345/LIS2DW configuration bound to the probe MCU. Do not infer a physical sensor or V4 subrevision from firmware capabilities; unrelated toolhead accelerometers are excluded.

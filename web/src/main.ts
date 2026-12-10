@@ -10,7 +10,7 @@ import '@fontsource/roboto/latin-ext-700.css'
 import 'vuetify/dist/vuetify.min.css'
 import './style.css'
 import App from './App.vue'
-import messages from './generated/messages.en.json'
+import messages from './locales/en.json'
 import { connection } from './connection'
 
 Vue.use(Vuetify)

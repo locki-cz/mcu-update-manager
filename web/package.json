@@ -4,13 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "prepare:engine": "node scripts/prepare.mjs",
-    "dev": "node scripts/prepare.mjs && vite --host 127.0.0.1",
-    "build": "node scripts/prepare.mjs && vite build",
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
     "publish:ui": "pnpm run build && node scripts/publish.mjs",
-    "typecheck": "node scripts/prepare.mjs && vue-tsc --noEmit -p tsconfig.json",
-    "test": "node scripts/prepare.mjs && vitest run",
-    "test:browser": "node scripts/prepare.mjs && playwright test",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:browser": "playwright test",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {

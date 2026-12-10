@@ -14,7 +14,7 @@
 
 <script lang="ts">
 import { Component, Prop, Vue, Watch } from 'vue-property-decorator'
-import McuEngine from './generated/McuUpdateManagerPanel.vue'
+import McuEngine from './services/FirmwareController'
 import { mdiSourceBranch, mdiSourceCommit, mdiMagnify, mdiRefresh, mdiOpenInNew } from '@mdi/js'
 import { connection } from './connection'
 import { commitLink, comparisonResult, filterVersions, versionTitle, type HostVersion, type RevisionComparison } from './host-versions'

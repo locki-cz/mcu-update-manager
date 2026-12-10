@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import McuEngine from './generated/McuUpdateManagerPanel.vue'
+import McuEngine from './services/FirmwareController'
 
 const engines: InstanceType<typeof McuEngine>[] = []
 afterEach(() => engines.splice(0).forEach(engine => engine.$destroy()))

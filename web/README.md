@@ -1,4 +1,4 @@
-# Standalone Panel: v0.2.0 Beta.1
+# Standalone Panel
 
 The root installer registers this independent application in Mainsail navigation
 and nginx. A single `mcu-update-manager` Git updater covers backend, profiles and
@@ -26,9 +26,27 @@ pnpm run publish:ui
 
 Production files are generated in `dist/`; `publish:ui` also replaces the owned
 public `../ui/` output, including third-party licenses. Commit this output with
-source changes. CI checks that it matches a fresh build. The build copies the shared
-firmware workflow into an ignored generated directory; edit the canonical
-`frontend/McuUpdateManagerPanel.vue`, not that generated copy.
+source changes. CI checks that it matches a fresh build. Active application state
+and firmware orchestration live in `src/stores/` and `src/services/`; routed pages
+live in `src/views/`. The embedded `frontend/` SFC is archived for explicit legacy
+migration and is no longer copied into the standalone build.
+
+Hash routes work below `/server/mcu-update-manager/`, for example
+`#/devices/ebb/hardware` and `#/activity/<job-id>`. Opening a route never queues
+a firmware action. Review links without an in-memory plan cannot execute.
+Setup choices are session-only; confirmation bits, device identities and tokens
+are not restored. A saved job ID is only a lookup hint: Katapult continuation
+requires matching successful backend job/profile/target evidence and a new scan.
+Progress is displayed only on the Activity page.
+
+The unreleased routed redesign and its test/release boundaries are documented in
+[`docs/ux-architecture-redesign.md`](../docs/ux-architecture-redesign.md).
+
+State domains (`DeviceState`, `WizardState`, `ReviewState`, `OperationState`) are
+composed into one controller instance using the existing Vue class mixins. They
+are not parallel stores or copies of the legacy engine. `FirmwareTransport`
+owns Moonraker access; the controller orchestrates existing API workflows.
+`ReviewPage` is shared presentation and never executes an API call itself.
 
 ## Connection and Safety
 

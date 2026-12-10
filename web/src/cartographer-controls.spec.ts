@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import CartographerControls from './CartographerControls.vue'
-import McuEngine from './generated/McuUpdateManagerPanel.vue'
+import McuEngine from './services/FirmwareController'
 import { connection } from './connection'
 
 const instances: Array<{ $destroy(): void }> = []

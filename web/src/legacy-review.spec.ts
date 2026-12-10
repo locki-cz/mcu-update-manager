@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import McuEngine from './generated/McuUpdateManagerPanel.vue'
+import McuEngine from './services/FirmwareController'
 
 const engines: InstanceType<typeof McuEngine>[] = []
 afterEach(() => { engines.splice(0).forEach(engine => engine.$destroy()); vi.restoreAllMocks() })
@@ -24,7 +24,7 @@ describe('one server-bound legacy update review', () => {
         { status: 'confirmation_required', confirmation_token: 'one-use', source_commit: 'a'.repeat(40), summary: 'Server plan' } }))
     })
     const prompt = vi.spyOn(engine, 'confirmAction').mockResolvedValue(false)
-    vi.spyOn(engine, 'openOperationDialog').mockImplementation(() => {})
+    vi.spyOn(engine, 'openOperation').mockImplementation(() => {})
     vi.spyOn(engine, 'startProgressRefresh').mockImplementation(() => {})
     vi.spyOn(engine, 'refreshOperation').mockResolvedValue()
     vi.spyOn(engine, 'refresh').mockResolvedValue()
@@ -33,7 +33,7 @@ describe('one server-bound legacy update review', () => {
   it('previews without writing, then submits exactly the reviewed single-use token', async () => {
     const { engine, device, requests, prompt } = setup()
     await engine.updateLegacy(device)
-    expect(engine.singleUpdateDialog).toBe(true)
+    expect(engine.updateReviewOpen).toBe(true)
     expect(engine.singleUpdateSourceCommit).toBe('a'.repeat(40))
     expect(requests).toHaveLength(1)
     expect(requests[0].confirmation_token).toBeUndefined()
@@ -49,7 +49,7 @@ describe('one server-bound legacy update review', () => {
   it('does not execute after cancellation or an eligibility/target change', async () => {
     const { engine, device, requests } = setup()
     await engine.updateLegacy(device)
-    engine.singleUpdateDialog = false
+    engine.updateReviewOpen = false
     engine.singleUpdateConfirmed = true
     await engine.confirmSingleUpdate()
     expect(requests).toHaveLength(1)

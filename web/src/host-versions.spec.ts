@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import McuEngine from './generated/McuUpdateManagerPanel.vue'
+import McuEngine from './services/FirmwareController'
 import { commitLink, comparisonResult, filterVersions, versionTitle } from './host-versions'
 
 describe('host version browsing', () => {
@@ -33,7 +33,7 @@ describe('host version browsing', () => {
       current: 'b'.repeat(40), selected, removed: { count: 0, commits: [] }, added: { count: 0, commits: [] },
     } }).mockResolvedValueOnce({ status: 'queued', job_id: 'test-job' })
     vi.spyOn(engine, 'confirmAction').mockImplementation(async () => { engine.selectedFirmwareRef = 'main'; return true })
-    vi.spyOn(engine, 'openOperationDialog').mockImplementation(() => {})
+    vi.spyOn(engine, 'openOperation').mockImplementation(() => {})
     vi.spyOn(engine, 'startProgressRefresh').mockImplementation(() => {})
     vi.spyOn(engine, 'refreshOperation').mockResolvedValue()
     await engine.switchFirmwareRef()

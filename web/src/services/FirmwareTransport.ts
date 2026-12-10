@@ -2,8 +2,7 @@ import { Component, Vue } from 'vue-property-decorator'
 import { connection } from '../connection'
 
 @Component
-export default class McuFrontendMixin extends Vue {
-  get nativeFirmwareUpdates(): boolean { return false }
+export default class FirmwareTransport extends Vue {
   get printerIsPrinting(): boolean { return connection.blocked }
   mcuFetch(path: string, init?: RequestInit): Promise<Response> { return connection.fetch(path, init) }
   mcuListAgents(): Promise<{ agents: Array<{ name: string }> }> { return connection.json('/server/extensions/list') }
