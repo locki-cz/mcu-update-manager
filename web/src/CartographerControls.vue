@@ -7,6 +7,8 @@
       <dt>Running firmware</dt><dd>{{ device.vendor_firmware?.current_version || device.firmware_version || 'Unknown' }}</dd>
       <dt>Accelerometer (config)</dt><dd>{{ device.vendor_firmware?.hardware?.configured_accelerometer || (device.vendor_firmware?.hardware?.accelerometer_status === 'conflicting' ? 'Conflicting configuration' : 'Not identified') }}</dd>
     </dl>
+    <v-select v-if="engine.isCartographerDfu(device)" :value="engine.cartographerRevision(device)" :items="device.vendor_firmware?.hardware?.revision_options || revisionOptions" item-text="label" item-value="value" label="Cartographer hardware revision" outlined dense :disabled="busy" @change="engine.setCartographerRevision(device, $event)" />
+    <v-alert v-else-if="!device.vendor_firmware?.hardware?.confirmed_revision" dense text type="warning">Confirm the exact physical revision in Hardware settings before updating firmware.</v-alert>
     <v-select v-if="!engine.isCartographerDfu(device)" :value="selectedKey" :items="engine.cartographerVersionOptions(device)"
       item-text="label" item-value="value" label="Cartographer firmware" outlined dense hide-details
       :disabled="busy || !engine.cartographerVersionOptions(device).length" @change="engine.setCartographerFirmwareKey(device, $event)" />
@@ -51,6 +53,10 @@ export default class CartographerControls extends Vue {
   @Prop({ required: true }) readonly engine!: Engine
   @Prop({ required: true }) readonly device!: Engine['devices'][number]
   icons = { flash: mdiFlash, usb: mdiUsb, swap: mdiSwapHorizontal }
+  revisionOptions = [
+    { value: 'v2', label: 'V2' }, { value: 'v3', label: 'V3' },
+    { value: 'v4.0', label: 'V4 / V4.0' }, { value: 'v4.1', label: 'V4.1' }, { value: 'v4.2', label: 'V4.2' },
+  ]
   get busy(): boolean { return this.engine.busy || this.engine.aldisRunning }
   get selectedKey(): string {
     const selected = this.engine.selectedCartographerFirmware(this.device)

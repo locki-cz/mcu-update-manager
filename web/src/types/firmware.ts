@@ -129,6 +129,10 @@ export interface McuUpdateManagerDevice {
         hardware?: {
             generation?: string | null
             revision?: string | null
+            confirmed_revision?: string | null
+            revision_options?: Array<{ value: string; label: string }>
+            expected_accelerometer?: string | null
+            documentation_url?: string
             configured_accelerometer?: string | null
             accelerometer_status?: string
             accelerometer_sources?: Array<{ type: string; section: string; file: string; line: number }>

@@ -61,6 +61,7 @@ def main() -> None:
     confirm_parser.add_argument("--discovery-json", default="discovery.json")
     confirm_parser.add_argument("--device", required=True)
     confirm_parser.add_argument("--profile", required=True)
+    confirm_parser.add_argument("--cartographer-revision")
 
     build_plan_parser = subparsers.add_parser("build-plan", help="Create a dry-run firmware build plan")
     build_plan_parser.add_argument("--device", required=True)
@@ -151,6 +152,7 @@ def main() -> None:
     dfu_flash_parser.add_argument("--execute", action="store_true")
 
     cartographer_switch_parser = subparsers.add_parser("cartographer-usb-to-can", help="Run Cartographer V4 USB to CAN switch workflow")
+    cartographer_switch_parser.add_argument("--hardware-revision")
     cartographer_switch_parser.add_argument("--cartographer-firmware-path", default="~/cartographer_firmware")
     cartographer_switch_parser.add_argument("--katapult-path", default="~/katapult")
     cartographer_switch_parser.add_argument("--klipper-path", default="~/klipper")
@@ -171,6 +173,7 @@ def main() -> None:
     cartographer_dfu_parser.add_argument("--firmware-version", required=True)
     cartographer_dfu_parser.add_argument("--target-protocol", required=True, choices=["USB", "CAN", "usb", "can"])
     cartographer_dfu_parser.add_argument("--probe-version", required=True, choices=["v3", "v4"])
+    cartographer_dfu_parser.add_argument("--hardware-revision")
     cartographer_dfu_parser.add_argument("--flavour", default="full", choices=["full", "lite"])
     cartographer_dfu_parser.add_argument("--can-bitrate", default="1000000")
     cartographer_dfu_parser.add_argument("--dfu-vid-pid", default="0483:df11")
@@ -259,7 +262,7 @@ def main() -> None:
         print(json.dumps(result, indent=2, sort_keys=True))
 
     if args.command == "confirm-device":
-        result = confirm_device(args.devices_path, args.discovery_json, args.device, args.profile)
+        result = confirm_device(args.devices_path, args.discovery_json, args.device, args.profile, args.cartographer_revision)
         print(json.dumps(result, indent=2, sort_keys=True))
 
     if args.command == "build-plan":
@@ -373,6 +376,7 @@ def main() -> None:
 
     if args.command == "cartographer-usb-to-can":
         result = switch_cartographer_usb_to_can(
+            hardware_revision=args.hardware_revision,
             cartographer_firmware_path=args.cartographer_firmware_path,
             katapult_path=args.katapult_path,
             klipper_path=args.klipper_path,
@@ -396,6 +400,7 @@ def main() -> None:
             firmware_version=args.firmware_version,
             target_protocol=args.target_protocol,
             probe_version=args.probe_version,
+            hardware_revision=args.hardware_revision,
             flavour=args.flavour,
             can_bitrate=args.can_bitrate,
             dfu_vid_pid=args.dfu_vid_pid,

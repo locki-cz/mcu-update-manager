@@ -42,7 +42,7 @@ def validate_devices(data: Any) -> dict[str, Any]:
         ids.add(row["id"])
         if "confirmed_by_user" in row and not isinstance(row["confirmed_by_user"], bool):
             raise ValueError("confirmed_by_user must be a boolean.")
-        for key in ("serial", "canbus_uuid", "can_interface", "confirmed_profile", "transport"):
+        for key in ("serial", "canbus_uuid", "can_interface", "confirmed_profile", "transport", "cartographer_revision"):
             if key in row and not isinstance(row[key], str):
                 raise ValueError(f"Device {key} must be a string.")
     return data
@@ -83,6 +83,7 @@ def apply_confirmed_device(device: dict[str, Any], confirmed: dict[str, Any] | N
         except ValueError:
             confirmed = None
     if not confirmed:
+        device.pop("confirmed_device", None)
         device["confirmation_status"] = "needs_confirmation"
         device["confirmed_profile"] = None
         device["confirmed_by_user"] = False
@@ -100,12 +101,13 @@ def confirm_device(
     discovery_path: str | Path,
     device_id: str,
     profile_id: str,
+    cartographer_revision: str | None = None,
 ) -> dict[str, Any]:
     with mapping_lock(devices_path):
-        return _confirm_device(devices_path, discovery_path, device_id, profile_id)
+        return _confirm_device(devices_path, discovery_path, device_id, profile_id, cartographer_revision)
 
 
-def _confirm_device(devices_path, discovery_path, device_id, profile_id):
+def _confirm_device(devices_path, discovery_path, device_id, profile_id, cartographer_revision=None):
     discovery = json.loads(Path(discovery_path).read_text(encoding="utf-8"))
     discovered_devices = {device["id"]: device for device in discovery.get("devices", [])}
     if device_id not in discovered_devices:
@@ -114,6 +116,10 @@ def _confirm_device(devices_path, discovery_path, device_id, profile_id):
     discovered = discovered_devices[device_id]
     if discovered.get("transport") == "dfu":
         raise ValueError("DFU/BOOTSEL identity is transient. Use the wizard's per-write confirmation; it cannot be saved for later.")
+    from .cartographer import is_cartographer_device
+    if "cartographer" in profile_id.lower() or is_cartographer_device(discovered) or cartographer_revision is not None:
+        from .cartographer_hardware import validate_revision
+        validate_revision(cartographer_revision, discovered)
     data = load_devices(devices_path)
     existing = devices_by_id(data)
     existing[device_id] = clean_empty_values(
@@ -127,6 +133,7 @@ def _confirm_device(devices_path, discovery_path, device_id, profile_id):
             "detected_chip": discovered.get("detected_chip"),
             "confirmed_profile": profile_id,
             "confirmed_by_user": True,
+            "cartographer_revision": cartographer_revision,
         }
     )
 

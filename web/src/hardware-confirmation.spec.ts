@@ -22,6 +22,8 @@ describe('Cartographer hardware identity', () => {
       const { engine, device } = setup(transport)
       expect(engine.hardwareProfileOptions(device).map(option => option.value)).toEqual([`cartographer_${transport}`])
       expect(engine.selectedHardwareProfile(device)).toBe(`cartographer_${transport}`)
+      expect(engine.canConfirmHardwareProfile(device)).toBe(false)
+      engine.setCartographerRevision(device, 'v4.1')
       expect(engine.canConfirmHardwareProfile(device)).toBe(true)
       expect(engine.hardwareProfileOptions(device)[0].label).not.toContain('needs build settings')
       engine.setSelectedHardwareProfile(device, 'unrelated')
@@ -33,5 +35,16 @@ describe('Cartographer hardware identity', () => {
     engine.setSelectedHardwareProfile(device, 'cartographer_usb')
     expect(engine.canConfirmHardwareProfile(device)).toBe(false)
     expect(engine.hardwareProfileOptions({ ...device, vendor_firmware: undefined }).map(option => option.value)).toEqual(['unrelated'])
+  })
+  it('keeps every physical revision distinct and rejects an unknown selection', () => {
+    const { engine, device } = setup('can')
+    for (const revision of ['v2', 'v3', 'v4.0', 'v4.1', 'v4.2']) {
+      engine.setCartographerRevision(device, revision)
+      expect(engine.cartographerRevision(device)).toBe(revision)
+      expect(engine.canConfirmHardwareProfile(device)).toBe(true)
+    }
+    engine.setCartographerRevision(device, 'v5')
+    expect(engine.canConfirmHardwareProfile(device)).toBe(false)
+    expect(engine.cartographerRevision({ ...device, id: 'another-probe' })).toBe('')
   })
 })

@@ -24,10 +24,14 @@ test('stages preserve choices, require discovery and reset acknowledgement on Ba
   await expect(page.getByRole('heading', { name: 'Connection and firmware target', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeDisabled()
+  await expect(page.getByText('Use the BOOT procedure documented for this exact board revision.', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Scan for devices', exact: true }).click()
   await page.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Review configuration', exact: true })).toBeVisible()
   await expect(page.locator('main')).toContainText('PD0/PD1')
+  await expect(page.getByRole('heading', { name: 'After flashing Katapult', exact: true })).toBeVisible()
+  await expect(page.getByText('Wait until programming has finished.', { exact: false })).toBeVisible()
+  await expect(page.getByText('Remove the BOOT jumper fitted for DFU, then reconnect the required interface.', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Build and flash', exact: true })).toBeDisabled()
   await page.getByRole('checkbox', { name: 'I verified the board revision, processor, connection and firmware settings' }).check({ force: true })
   await expect(page.getByRole('button', { name: 'Build and flash', exact: true })).toBeEnabled()
@@ -49,9 +53,7 @@ test('both themes and a reduced visual viewport keep wizard actions reachable', 
   await fixture(page)
   for (const theme of ['dark', 'light']) {
     if (theme === 'light') {
-      await page.evaluate(() => { location.hash = '#/settings' })
-      await page.getByText('Dark theme', { exact: true }).click()
-      await page.evaluate(() => { location.hash = '#/add-device' })
+      await page.getByRole('button', { name: 'Toggle dark theme', exact: true }).click()
     }
     await page.getByRole('textbox', { name: 'Board and revision', exact: true }).focus()
     const viewport = page.viewportSize()!

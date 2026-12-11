@@ -7,5 +7,6 @@ export default class DeviceState extends Vue {
   selectedCartographerFirmwareKeys: Record<string, string> = {}
   selectedDfuTargetKeys: Record<string, string> = {}
   selectedHardwareProfileIds: Record<string, string> = {}
+  selectedCartographerRevisions: Record<string, string> = {}
   selectedArtifactRefs: Record<string, string> = {}
 }

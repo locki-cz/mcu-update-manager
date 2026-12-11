@@ -2,14 +2,13 @@ import { Component, Vue, Watch } from 'vue-property-decorator'
 import McuEngine from '../services/FirmwareController'
 
 
-import { version } from '../../package.json'
 import { connection } from '../connection'
 import { HashRouter, devicePath, type DeviceTab } from '../router'
 import { setupDraft } from './setup-draft'
 import { mdiChip, mdiHistory, mdiLayersOutline, mdiCogOutline, mdiArrowLeft, mdiMenu, mdiRadar, mdiPlus,
   mdiRefresh, mdiDownload, mdiMagnify, mdiCheckCircleOutline, mdiAlertOutline, mdiArrowUpBoldCircleOutline,
   mdiShieldCheckOutline, mdiLinkVariant, mdiFileDocumentOutline, mdiChevronRight, mdiChevronDown,
-  mdiUndoVariant, mdiClose, mdiOpenInNew, mdiFlagOutline, mdiLogout, mdiSourceBranch } from '@mdi/js'
+  mdiUndoVariant, mdiClose, mdiOpenInNew, mdiFlagOutline, mdiLogout, mdiSourceBranch, mdiWeatherNight, mdiWhiteBalanceSunny } from '@mdi/js'
 
 type Engine = InstanceType<typeof McuEngine>
 type Device = Engine['devices'][number]
@@ -20,16 +19,15 @@ interface HistoryEvent { id: string; source: string; action: string; status: str
   messages?: Array<{ device?: string; message: string }> }
 @Component
 export default class WorkspaceStore extends Vue {
-  appVersion = version
   connection = connection
   state = connection.state
   icons = { chip: mdiChip, history: mdiHistory, profiles: mdiLayersOutline, settings: mdiCogOutline, back: mdiArrowLeft,
     menu: mdiMenu, scan: mdiRadar, add: mdiPlus, refresh: mdiRefresh, download: mdiDownload, search: mdiMagnify,
     check: mdiCheckCircleOutline, warning: mdiAlertOutline, update: mdiArrowUpBoldCircleOutline, shield: mdiShieldCheckOutline,
     link: mdiLinkVariant, log: mdiFileDocumentOutline, chevron: mdiChevronRight, down: mdiChevronDown, rollback: mdiUndoVariant,
-    close: mdiClose, external: mdiOpenInNew, flag: mdiFlagOutline, logout: mdiLogout, branch: mdiSourceBranch }
+    close: mdiClose, external: mdiOpenInNew, flag: mdiFlagOutline, logout: mdiLogout, branch: mdiSourceBranch, moon: mdiWeatherNight, sun: mdiWhiteBalanceSunny }
   navigation = [{ id: 'devices', label: 'Devices', icon: mdiChip }, { id: 'klipper', label: 'Klipper / Kalico', icon: mdiSourceBranch }, { id: 'history', label: 'History', icon: mdiHistory },
-    { id: 'profiles', label: 'Hardware profiles', icon: mdiLayersOutline }, { id: 'settings', label: 'Settings', icon: mdiCogOutline }]
+    { id: 'profiles', label: 'Hardware profiles', icon: mdiLayersOutline }]
   router = new HashRouter()
   get route() { return this.router.state.route }
   get view(): string { return this.route.page }
@@ -100,11 +98,9 @@ export default class WorkspaceStore extends Vue {
     return ''
   }
   get busy(): boolean { return !!(this.core?.busy || this.core?.aldisRunning) }
-  get pageTitle(): string { return this.navigation.find(item => item.id === this.view)?.label || ({ overview: 'Overview', device: this.route.id || 'Device', 'add-device': 'Add device', activity: 'Activity', 'profile-editor': 'Hardware profile', review: 'Review operation', login: 'Sign in' } as Record<string, string>)[this.view] || 'Page not found' }
+  get pageTitle(): string { return this.navigation.find(item => item.id === this.view)?.label || ({ device: this.route.id || 'Device', 'add-device': 'Devices', activity: 'Activity', 'profile-editor': 'Hardware profile', review: 'Review operation', login: 'Sign in' } as Record<string, string>)[this.view] || 'Page not found' }
   get printerUrl(): string { return (connection.prefix || '') + '/' }
   get devices(): Device[] { return this.core?.devices || [] }
-  get availableUpdates(): number { return this.devices.filter(device => this.isUpdate(device)).length }
-  get hardwareReviews(): number { return this.devices.filter(device => !device.confirmed_by_user).length }
   get selectedDevice(): Device | undefined { return this.devices.find(device => device.id === (this.route.page === 'device' ? this.route.id : this.selectedDeviceId)) }
   get selectedProfile(): Profile | undefined { return this.selectedDevice && this.core?.selectedCatalogProfile(this.selectedDevice) }
   get profiles(): Profile[] { return this.core?.status?.profile_catalog || [] }
@@ -141,7 +137,12 @@ export default class WorkspaceStore extends Vue {
   beforeDestroy() { this.router.stop(); this.core?.$destroy(); if (this.refreshTimer) clearInterval(this.refreshTimer); if (this.agentRefresh) clearTimeout(this.agentRefresh); this.disposeEvents?.() }
   navigate(view: string) { this.router.go(view); this.mobileNav = false }
   deviceTab(tab: DeviceTab) { if (this.selectedDevice) this.navigate(devicePath(this.selectedDevice.id, tab)) }
-  async scan() { await this.core?.refresh(true) }
+  async scan() { await this.core?.scanDevices() }
+  toggleSetup() {
+    if (!this.core || this.busy) return
+    if (this.view === 'add-device') this.core.cancelSetup()
+    else this.core.openSetup()
+  }
   selectDevice(id: string) { this.selectedDeviceId = id; this.navigate(devicePath(id)); this.hardwareChecked = false }
   connectionLabel(device: Device): string { return `${(device.transport || 'unknown').toUpperCase()}${device.can_interface ? ` · ${device.can_interface}` : ''}` }
   modeLabel(value: unknown): string { const labels: Record<string, string> = { usb: 'USB', canbus: 'CAN', usb_to_canbus_bridge: 'USB-CAN bridge' }; return typeof value === 'string' ? labels[value] || value : '' }
@@ -217,7 +218,7 @@ export default class WorkspaceStore extends Vue {
     }
     if (this.route.page === 'device' && this.route.tab === 'logs' && this.selectedDevice) void this.loadDeviceLog(this.selectedDevice)
   }
-  get hardwareSignature() { return JSON.stringify([this.selectedDevice?.id, this.selectedProfile?.id, this.selectedProfile?.settings]) }
+  get hardwareSignature() { return JSON.stringify([this.selectedDevice?.id, this.selectedProfile?.id, this.selectedProfile?.settings, this.selectedDevice && this.core?.cartographerRevision(this.selectedDevice)]) }
   @Watch('hardwareSignature') onHardwareChanged() { this.hardwareChecked = false }
   @Watch('selectedDevice') onDeviceAvailable() { if (this.route.tab === 'logs' && this.selectedDevice) void this.loadDeviceLog(this.selectedDevice) }
   @Watch('view') onViewChanged() { if (this.view === 'history') void this.loadHistory() }

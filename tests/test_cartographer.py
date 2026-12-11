@@ -82,7 +82,7 @@ def test_cartographer_usb_flash_plan_uses_usb_bootloader_flow(tmp_path: Path) ->
         ),
         encoding="utf-8",
     )
-    confirm_device(devices_path, discovery_path, "cartographer_usb", "cartographer_usb")
+    confirm_device(devices_path, discovery_path, "cartographer_usb", "cartographer_usb", "v4.0")
 
     plan = create_cartographer_flash_plan(
         device_id="cartographer_usb",
@@ -140,7 +140,7 @@ def test_cartographer_can_to_usb_plan_flashes_usb_firmware_over_can(tmp_path: Pa
         ),
         encoding="utf-8",
     )
-    confirm_device(devices_path, discovery_path, "cartographer", "cartographer_can")
+    confirm_device(devices_path, discovery_path, "cartographer", "cartographer_can", "v4.0")
 
     plan = create_cartographer_flash_plan(
         device_id="cartographer",

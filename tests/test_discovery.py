@@ -255,6 +255,7 @@ class DiscoveryTest(unittest.TestCase):
                     "status": "ok",
                     "selected": {"version": "6.2.0"},
                     "usb_to_can": {"available": True},
+                    "hardware": {"confirmed_revision": "v4.0"},
                 },
             },
             {"confirmed_profile": "cartographer_usb"},

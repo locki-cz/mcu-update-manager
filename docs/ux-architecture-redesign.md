@@ -96,29 +96,44 @@ Implemented workflow and architecture changes:
 
 Verification so far:
 
-- TypeScript check passed; 37 unit tests passed.
-- 203 browser tests passed across seven target viewports; dark/light layout,
+- TypeScript check passed; 41 unit tests passed.
+- 224 browser tests passed across seven target viewports; dark/light layout,
   vendor controls, acknowledgement, cancellation, browser history and overflow.
-- Backend/install suite: 269 passed, 5 platform skips, 685 subtests passed.
+- Backend/install suite: 283 passed, 5 platform skips, 685 subtests passed.
 - Representative mobile/desktop screenshots inspected, including hardware review.
 - Production assets generated using `pnpm run publish:ui`; no hand-edited bundle.
 - Route-prefix/reloaded-review tests passed, including Back/Forward invalidation
   and draft restoration without restored hardware acknowledgement.
-- Production bundle: `index-DqMf7M3F.js`, `index-Bog8VsH3.css`.
+- Production bundle: `index-DH7aDk-a.js`, `index-DqnBKgca.css`.
   The existing large-chunk warning remains; no dependency was added.
 
 ### Final Stabilization
 
-The final 203-case browser matrix passed, including keyboard activation/skip
+The final 224-case browser matrix passed, including keyboard activation/skip
 navigation in the same seven sizes. Screenshots of the new desktop/mobile setup
 review were inspected and are documented in `docs/screenshots.md`.
 
-No backend command contracts, confirmed-plan fingerprints, idle checks, hardware
-identity, ELF/image/address validation, locks or recovery permissions were changed.
+The routing redesign preserves confirmed-plan fingerprints, idle checks, hardware
+identity, ELF/image/address validation, locks and recovery permissions. The later
+Cartographer revision review adds explicit revision fields and write validation;
+see `cartographer-revisions.md` for the vendor-specific rules and migration.
 The implementation milestones are locally complete; release/hardware acceptance
 is a separate explicit maintainer decision, not an automatic next operation.
 
 ### Release / Hardware Gate
+
+Maintainer simplification requested on 2026-12-11: remove the top-level Overview
+and Settings pages. Devices is now the canonical default; obsolete links redirect
+there without changing device Overview tabs. Theme/sign-out controls move into
+the header. The original M2 scope above records the completed baseline milestone,
+not a requirement to keep pages subsequently removed by the maintainer.
+
+Devices now groups Scan, Add device and Update all under its inventory. Setup
+expands below that toolbar, retaining the existing deep link and browser history
+without an extra navigation item. Manual discovery shows one radar/progress strip;
+its scan waits for a pending background refresh and then runs full discovery.
+BOOT/DFU entry guidance and the post-Katapult removal/reconnection steps are visible;
+see `boot-guidance-audit.md` for catalog coverage and limitations.
 
 - No real printer, MCU, power supply, USB/CAN hardware or service was modified.
   Actual flash/reconnect, board-specific jumpers and runtime readiness still need

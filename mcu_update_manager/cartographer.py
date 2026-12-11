@@ -19,6 +19,7 @@ from urllib.request import urlopen
 from .io_utils import atomic_write_json
 from .path_safety import vendor_firmware_path
 from .cfg_parser import ConfigSection, mcu_name_from_section, option_value
+from .cartographer_hardware import REVISIONS, HARDWARE_DOC, confirmed_revision, validate_revision, validate_revision_firmware
 
 
 SEMVER_RE = re.compile(r"(?P<version>\d+\.\d+\.\d+)")
@@ -26,7 +27,8 @@ SEMVER_RE = re.compile(r"(?P<version>\d+\.\d+\.\d+)")
 
 def cartographer_hardware_info(device: dict[str, Any], sections: list[ConfigSection] | None = None) -> dict[str, Any]:
     firmware = str(device.get("firmware_version") or "")
-    revision = re.search(r"\bcartographer\s+v(\d+\.\d+)\b", firmware, re.I)
+    revision = confirmed_revision(device)
+    reported_revision = re.search(r"\bcartographer\s+v(\d+\.\d+)\b", firmware, re.I)
     names = {str(device.get("name") or device.get("id") or "").casefold()}
     section_name = str(device.get("mcu_section") or "")
     if section_name:
@@ -46,7 +48,11 @@ def cartographer_hardware_info(device: dict[str, Any], sections: list[ConfigSect
                         "file": section.source, "line": section.line})
     types = sorted({item["type"] for item in sensors})
     return {"generation": cartographer_probe_version(device),
-            "revision": f"V{revision[1]}" if revision else None,
+            "revision": REVISIONS.get(revision, {}).get("label") or (f"V{reported_revision[1]}" if reported_revision else None),
+            "confirmed_revision": revision,
+            "revision_options": [{"value": key, "label": value["label"]} for key, value in REVISIONS.items()],
+            "expected_accelerometer": REVISIONS.get(revision, {}).get("sensor"),
+            "documentation_url": HARDWARE_DOC,
             "configured_accelerometer": types[0] if len(types) == 1 else None,
             "accelerometer_status": "configured" if len(types) == 1 else "conflicting" if types else "unknown",
             "accelerometer_sources": sensors}
@@ -132,6 +138,10 @@ def inspect_cartographer_device(
         return result
 
     entries = load_firmware_catalog(catalog_path)
+    revision = confirmed_revision(device)
+    if revision == "v4.2":
+        entries = [entry for entry in entries if re.fullmatch(r"\d+\.\d+\.\d+", entry.firmware_version)
+                   and tuple(map(int, entry.firmware_version.split('.'))) >= (6, 3, 0)]
     matches = matching_update_firmware(
         entries,
         probe_version=probe_version,
@@ -180,6 +190,9 @@ def inspect_cartographer_device(
     )
     if not matches:
         result["message"] = "No Cartographer firmware matched detected probe version, protocol, and CAN speed."
+    if revision == "v2":
+        result["can_to_usb"]["available"] = False
+        result["usb_to_can"]["available"] = False
 
     return result
 
@@ -223,11 +236,14 @@ def query_cartographer_identity(device: dict[str, Any]) -> dict[str, Any] | None
 
 
 def cartographer_probe_version(device: dict[str, Any]) -> str | None:
+    revision = confirmed_revision(device)
+    if revision in REVISIONS:
+        return REVISIONS[revision]["family"]
     firmware = str(device.get("firmware_version") or "").lower()
     chip = str(device.get("detected_chip") or "").lower()
     if re.search(r"cartographer\s+v4\b", firmware):
         return "v4"
-    if re.search(r"cartographer\s+v3\b", firmware):
+    if re.search(r"cartographer\s+v[23]\b", firmware):
         return "v3"
     if (device.get("discovery_source") == "workflow_state"
             and device.get("workflow", {}).get("type") == "cartographer_usb_to_can"
@@ -395,6 +411,9 @@ def create_cartographer_flash_plan(
 
     device = discovered[device_id]
     require_live_identity(device, confirmed)
+    revision = confirmed.get("cartographer_revision")
+    revision_spec = validate_revision_firmware(revision, device, firmware_version, target_protocol)
+    device = {**device, "confirmed_device": confirmed}
     vendor = device.get("vendor_firmware") or inspect_cartographer_device(
         device,
         cartographer_firmware_path=cartographer_firmware_path,
@@ -402,6 +421,8 @@ def create_cartographer_flash_plan(
     )
     if not vendor or vendor.get("manager") != "cartographer":
         raise ValueError(f"Device is not a Cartographer device: {device_id}")
+    if vendor.get("probe_version") != revision_spec["family"]:
+        raise ValueError("Rescan the Cartographer after confirming its hardware revision; firmware family changed.")
 
     firmware_root = Path(vendor.get("firmware_root") or cartographer_firmware_path or "~/cartographer_firmware").expanduser()
     target_protocol = target_protocol.upper() if target_protocol else None
@@ -625,6 +646,7 @@ def switch_cartographer_usb_to_can(
     device_id: str = "cartographer_usb",
     conversion_id: str | None = None,
     build_root: str | Path = "builds",
+    hardware_revision: str | None = None,
 ) -> dict[str, Any]:
     if str(can_bitrate) != "1000000":
         raise ValueError("The Cartographer V4 CAN deployer is fixed at 1000000 bit/s.")
@@ -634,6 +656,13 @@ def switch_cartographer_usb_to_can(
     if phase == "flash_can":
         state = read_usb_to_can_state(build_root)
         validate_conversion_request(state, conversion_id, can_interface, can_bitrate, canbus_uuid, device_serial)
+        hardware_revision = state.get("hardware_revision")
+    if execute or hardware_revision:
+        spec = validate_revision(hardware_revision, {})
+        if spec["family"] != "v4":
+            raise ValueError("USB to CAN deployment is supported only for Cartographer V4 hardware.")
+        if phase == "flash_can":
+            validate_revision_firmware(hardware_revision, {}, firmware_version)
     root = Path(cartographer_firmware_path or "~/cartographer_firmware").expanduser()
     script = root / "v4_switch.sh"
     deployer = vendor_firmware_path(root, "v4/katapult-deployer/katapult_deployer_v4_CAN_1M.bin")
@@ -716,6 +745,7 @@ def switch_cartographer_usb_to_can(
             write_usb_to_can_state(
                 {
                     "status": "awaiting_can_reconnect",
+                    "hardware_revision": hardware_revision,
                     "conversion_id": secrets.token_hex(24),
                     "expires_at": time.time() + 1800,
                     "baseline_uuids": [node["uuid"] for node in baseline],
@@ -826,6 +856,7 @@ def flash_cartographer_dfu(
     firmware_version: str,
     target_protocol: str,
     probe_version: str | None = None,
+    hardware_revision: str | None = None,
     flavour: str = "full",
     can_bitrate: str = "1000000",
     dfu_vid_pid: str = "0483:df11",
@@ -833,6 +864,12 @@ def flash_cartographer_dfu(
     dfu_device_id: str | None = None,
     moonraker_url: str = "http://127.0.0.1:7125",
 ) -> dict[str, Any]:
+    if hardware_revision:
+        spec = validate_revision_firmware(hardware_revision, {}, firmware_version)
+        if probe_version != spec["family"]:
+            raise ValueError("Cartographer hardware revision and firmware family do not match.")
+    elif execute:
+        raise ValueError("Confirm the exact physical Cartographer revision before DFU flashing.")
     if probe_version not in {"v3", "v4"}:
         raise ValueError("Select the exact Cartographer hardware revision before flashing.")
     root = Path(cartographer_firmware_path or "~/cartographer_firmware").expanduser()

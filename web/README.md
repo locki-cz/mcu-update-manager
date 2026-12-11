@@ -5,6 +5,12 @@ and nginx. A single `mcu-update-manager` Git updater covers backend, profiles an
 the committed public files in `ui/`. The printer does not need Node.js or rebuild
 Mainsail/Fluidd. Real-printer testing is still required for this beta.
 
+Devices groups Scan, Add device and Update all below the inventory. Add device
+expands setup on that page; the existing `#/add-device` link still opens that
+expanded state. Manual discovery has a radar icon and indeterminate progress;
+background refreshes do not repeatedly show it. DFU boot controls and the
+post-Katapult reconnection steps are visible in setup, not hidden in a disclosure.
+
 ## Local Preview
 
 ```bash
@@ -34,6 +40,9 @@ migration and is no longer copied into the standalone build.
 Hash routes work below `/server/mcu-update-manager/`, for example
 `#/devices/ebb/hardware` and `#/activity/<job-id>`. Opening a route never queues
 a firmware action. Review links without an in-memory plan cannot execute.
+Devices is the default page. The removed top-level Overview and Settings links
+redirect there; device Overview tabs remain available. Theme and sign-out controls
+are compact header buttons, not a separate settings page.
 Setup choices are session-only; confirmation bits, device identities and tokens
 are not restored. A saved job ID is only a lookup hint: Katapult continuation
 requires matching successful backend job/profile/target evidence and a new scan.

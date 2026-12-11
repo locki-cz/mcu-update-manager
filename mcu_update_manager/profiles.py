@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 import json
+import re
 
 
 @dataclass
@@ -208,7 +209,7 @@ def _load_yaml_subset(text: str) -> dict[str, Any]:
         if line.startswith("- "):
             value_text = line[2:].strip()
             if isinstance(parent, list):
-                if ":" in value_text and not value_text.startswith(("http://", "https://")):
+                if not value_text.startswith(('"', "'")) and re.search(r":(?:\s|$)", value_text):
                     key, _, raw_value = value_text.partition(":")
                     item: dict[str, Any] = {key.strip(): _parse_scalar(raw_value.strip()) if raw_value.strip() else {}}
                     parent.append(item)

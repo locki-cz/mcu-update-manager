@@ -2,11 +2,16 @@
 
 ## Unreleased - UX Redesign - 2026-12-11
 
+- Group Scan, Add device and Update all under Devices; expand setup inline instead of keeping a separate navigation item. Restore radar/indeterminate discovery progress and ensure manual scans run a fresh discovery after any pending background refresh.
+- Restore BOOT/BOOT0 guidance in 23 imported STM32 profiles and their generator. Keep post-Katapult jumper removal/reconnection instructions expanded and visible; preserve USB IDs and quoted instructions in the fallback YAML reader.
+- Remove the redundant History shortcut from Devices; keep the standalone history section.
+- Confirm Cartographer V2, V3, V4.0, V4.1 or V4.2 explicitly and save the revision with the USB/CAN identity. V4.2 requires firmware 6.3.0 or later; V2 protocol conversion is not offered. Old Cartographer confirmations need a one-time revision review.
+- Remove the Overview and Settings pages. Open Devices by default, redirect old page links there, and retain compact theme/sign-out controls in the header.
 - Replace workflow dialogs and mobile overlays with routed pages, browser history and device/operation deep links.
 - Add staged hardware setup with board-specific boot instructions, fresh discovery and backend-verified USB Katapult continuation. Human hardware confirmation remains mandatory.
 - Share firmware review pages, retain single-use server plans and restore operation output/recovery without replaying a flash. Show per-device Aldis results without confusing them with old manager jobs.
 - Separate device, wizard, review and operation state; keep the embedded UI archived for explicit migration only. Update documentation and prebuilt GUI for the existing Moonraker Git updater.
-- Verified locally: 203 browser tests, 37 unit tests, 269 backend tests (5 platform skips), TypeScript and production build. Real-printer acceptance remains required; no hardware was flashed during development.
+- Verified locally: 224 browser tests, 41 unit tests, 283 backend tests (5 platform skips), TypeScript and production build. Real-printer acceptance remains required; no hardware was flashed during development.
 
 ## v0.2.0 Beta.4 - 2026-12-08
 

@@ -300,6 +300,8 @@ class MCUUpdateManagerComponent:
                 device_id,
                 "--profile",
                 profile_id,
+                *(["--cartographer-revision", web_request.get_str("cartographer_revision", "")]
+                  if "cartographer" in profile_id.lower() or web_request.get_str("cartographer_revision", "") else []),
             ]
         )
         return {"status": "ok", "result": result}
@@ -374,6 +376,7 @@ class MCUUpdateManagerComponent:
         device_serial = web_request.get_str("device_serial", "")
         canbus_uuid = web_request.get_str("canbus_uuid", "")
         conversion_id = web_request.get_str("conversion_id", "")
+        hardware_revision = None
         if phase == "flash_can" and not firmware_version:
             raise self.server.error("Select the exact Cartographer firmware version before confirming the CAN write.")
         if phase == "deploy_katapult":
@@ -383,6 +386,12 @@ class MCUUpdateManagerComponent:
                     or not re.search(r"cartographer\s+v4\b", str(selected.get("firmware_version", "")), re.I)
                     or selected.get("detected_chip") != "stm32g431xx"):
                 raise self.server.error("Select a connected, runtime-identified Cartographer V4 USB probe.")
+            from .cartographer_hardware import validate_revision
+            from .devices import require_live_identity
+            saved = devices_by_id(load_devices(self.repo_path / self.devices_path)).get(device_id) or {}
+            require_live_identity(selected, saved)
+            hardware_revision = saved.get("cartographer_revision")
+            validate_revision(hardware_revision, selected)
         command = [
             *self._base_command(),
             "cartographer-usb-to-can",
@@ -406,6 +415,8 @@ class MCUUpdateManagerComponent:
         ]
         if firmware_version:
             command.extend(["--firmware-version", firmware_version])
+        if hardware_revision:
+            command.extend(["--hardware-revision", hardware_revision])
         if device_serial:
             command.extend(["--device-serial", device_serial])
         if canbus_uuid:
@@ -422,6 +433,11 @@ class MCUUpdateManagerComponent:
         target_protocol = web_request.get_str("target_protocol")
         flavour = web_request.get_str("flavour", "full")
         probe_version = web_request.get_str("probe_version")
+        hardware_revision = web_request.get_str("hardware_revision", "")
+        from .cartographer_hardware import validate_revision_firmware
+        spec = validate_revision_firmware(hardware_revision, {}, firmware_version)
+        if spec["family"] != probe_version:
+            raise self.server.error("Cartographer hardware revision and firmware family do not match.")
         if probe_version not in {"v3", "v4"}:
             raise self.server.error("Select the exact Cartographer hardware revision before DFU flashing.")
         return await self._start_operation("cartographer_dfu_flash", device_id,
@@ -436,6 +452,8 @@ class MCUUpdateManagerComponent:
                 target_protocol,
                 "--probe-version",
                 probe_version,
+                "--hardware-revision",
+                hardware_revision,
                 "--flavour",
                 flavour,
                 "--can-bitrate",

@@ -24,11 +24,13 @@
       <section v-else-if="core.wizardStage === 2">
         <h2>{{ core.wizardKatapultFlashed ? 'Reconnect after Katapult' : 'Connect and detect the board' }}</h2>
         <v-alert v-if="core.wizardKatapultFlashed" dense text type="success">The backend verified the Katapult installation for this profile. Klipper / Kalico has not been installed yet.</v-alert>
+        <p v-if="core.wizardKatapultFlashed">With programming finished, disconnect USB and separate board power before removing any BOOT/BOOT0 jumper fitted for DFU. Release BOOT/BOOTSEL and follow the board-specific reconnection steps below. Do not remove unrelated jumpers.</p>
         <ol v-if="core.wizardKatapultFlashed"><li v-for="(step, index) in core.wizardReconnectSteps" :key="index">{{ step }}</li></ol>
-        <template v-else-if="!core.wizardApplicationMode"><h3>{{ core.wizardProfile?.initial_flash?.boot_vid_pid ? 'Enter BOOTSEL mode' : 'Enter DFU mode' }}</h3><ol v-if="core.wizardProfile?.initial_flash?.physical_steps?.length"><li v-for="(step, index) in core.wizardProfile.initial_flash.physical_steps" :key="index">{{ step }}</li></ol><p v-else>Consult the manufacturer's guide for this exact revision before continuing.</p></template>
+        <template v-else-if="!core.wizardApplicationMode"><h3>{{ core.wizardProfile?.initial_flash?.boot_vid_pid ? 'Enter BOOTSEL mode' : 'Enter DFU mode' }}</h3><ol v-if="core.wizardProfile?.initial_flash?.physical_steps?.length"><li v-for="(step, index) in core.wizardProfile.initial_flash.physical_steps" :key="index">{{ step }}</li></ol><p v-else>Consult the manufacturer's guide for this exact revision before continuing. With power disconnected, identify its BOOT/BOOT0 jumper or BOOT/BOOTSEL button. Follow the documented boot procedure, reconnect with the required power, then scan again. Not every board uses a jumper.</p></template>
         <p v-else>Connect the board running USB Katapult. Remove any BOOT jumper used to enter DFU, release BOOT/BOOTSEL, and reconnect with the required power.</p>
         <a v-if="core.wizardSourceUrl" :href="core.wizardSourceUrl" target="_blank" rel="noopener noreferrer">Board documentation and images</a>
-        <div class="mt-4"><v-btn outlined color="primary" :loading="core.loading" :disabled="core.busy || core.printerIsPrinting" @click="core.scanForWizard"><v-icon left small>{{ core.mdiRadar }}</v-icon>Scan for devices</v-btn></div>
+        <div class="mt-4"><v-btn outlined color="primary" :aria-busy="core.scanning ? 'true' : 'false'" :disabled="core.busy || core.printerIsPrinting || core.scanning" @click="core.scanForWizard"><v-icon left small :class="{ 'scan-spin': core.scanning }">{{ core.mdiRadar }}</v-icon>Scan for devices</v-btn></div>
+        <discovery-progress :active="core.scanning" />
         <p v-if="core.wizardScanned">DFU: {{ core.detectedDfuCount }} · BOOTSEL: {{ core.detectedBootselCount }} · CAN Katapult: {{ core.wizardKatapultNodes.length }}</p>
         <v-select v-if="core.wizardApplicationMode" v-model="core.wizardUsbSerial" :items="core.wizardUsbCandidates" label="Install application via existing USB Katapult" outlined dense class="mt-4" :disabled="!core.wizardScanned || !core.wizardUsbCandidates.length" />
         <v-select v-else v-model="core.wizardDeviceId" :items="core.wizardDfuDevices" item-text="label" item-value="value" :label="core.wizardProfile?.initial_flash?.boot_vid_pid ? 'BOOTSEL device' : 'DFU device'" outlined dense class="mt-4" :disabled="!core.wizardScanned || !core.wizardDfuDevices.length" />
@@ -41,7 +43,7 @@
         <dl class="details"><dt>Board</dt><dd>{{ core.wizardProfile?.name }}</dd><dt>Device</dt><dd>{{ core.wizardApplicationMode ? core.wizardUsbSerial : core.wizardDeviceId }}</dd><dt>Operation</dt><dd>{{ core.wizardApplicationMode ? 'Install Klipper / Kalico via USB Katapult' : core.wizardTarget.startsWith('katapult:') ? 'Install Katapult bootloader' : 'Install application firmware' }}</dd></dl>
         <h3>{{ !core.wizardApplicationMode && core.wizardTarget.startsWith('katapult:') ? 'Klipper / Kalico settings (for the next step)' : 'Klipper / Kalico settings' }}</h3>
         <dl class="details"><template v-for="row in core.profileSettingsRows(core.wizardApplicationMode ? core.wizardProfile?.settings?.klipper : core.wizardKlipperSettings)"><dt :key="row.label">{{ row.label }}</dt><dd :key="row.label + '-value'">{{ row.value }}</dd></template></dl>
-        <template v-if="!core.wizardApplicationMode && core.wizardTarget.startsWith('katapult:')"><h3>Katapult settings (flashed in this step)</h3><dl class="details"><template v-for="row in core.profileSettingsRows(core.wizardKatapultSettings)"><dt :key="row.label">{{ row.label }}</dt><dd :key="row.label + '-value'">{{ row.value }}</dd></template></dl><details><summary>After flashing Katapult</summary><ol><li v-for="(step, index) in core.wizardReconnectSteps" :key="index">{{ step }}</li></ol></details></template>
+        <template v-if="!core.wizardApplicationMode && core.wizardTarget.startsWith('katapult:')"><h3>Katapult settings (flashed in this step)</h3><dl class="details"><template v-for="row in core.profileSettingsRows(core.wizardKatapultSettings)"><dt :key="row.label">{{ row.label }}</dt><dd :key="row.label + '-value'">{{ row.value }}</dd></template></dl><h3>After flashing Katapult</h3><p>Wait until programming has finished. Before reconnecting, disconnect USB and separate board power, remove any BOOT/BOOT0 jumper fitted for DFU, and release BOOT/BOOTSEL. Follow the board-specific steps below; do not remove unrelated power or interface jumpers.</p><ol><li v-for="(step, index) in core.wizardReconnectSteps" :key="index">{{ step }}</li></ol></template>
         <v-alert dense text type="warning" class="mt-4">Verify the processor, pins, offsets and connection against your hardware. Klipper may be stopped during programming. Do not disconnect power while flashing.</v-alert>
         <v-checkbox v-model="core.wizardConfirmed" label="I verified the board revision, processor, connection and firmware settings" hide-details />
       </section>
@@ -53,7 +55,8 @@
 <script lang="ts">
 import { Component, Prop, Vue } from 'vue-property-decorator'
 import FirmwareController from '../../services/FirmwareController'
-@Component
+import DiscoveryProgress from '../../DiscoveryProgress.vue'
+@Component({ components: { DiscoveryProgress } })
 export default class SetupView extends Vue {
   @Prop({ required: true }) readonly core!: InstanceType<typeof FirmwareController>
 }

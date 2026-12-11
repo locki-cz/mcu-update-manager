@@ -49,12 +49,13 @@ initial_flash:
   artifact: "~/katapult/out/katapult.bin"
   command: "dfu-util -R -a 0 -s 0x08000000:mass-erase:force:leave -D ~/katapult/out/katapult.bin -d 0483:df11"
   physical_steps:
-    - Put the board into STM32 DFU mode.
-    - Connect USB to the board.
-    - Verify that 0483:df11 is visible before flashing.
+    - Disconnect USB and switch off separate board power before changing jumpers.
+    - Locate the BOOT/BOOT0 jumper or BOOT button in the linked guide for this exact board revision.
+    - Follow that guide to fit the BOOT jumper or hold BOOT while resetting or powering the board into DFU. Do not change unrelated jumpers.
+    - Connect USB and provide power as required by the board guide, then use Scan for devices to detect STM32 DFU.
   after_katapult_steps:
     - Disconnect USB and turn off any separate power to the board.
-    - Remove the BOOT jumper from the Manta M8P V2.0.
+    - Release the BOOT button. Remove the BOOT jumper, if you fitted one to enter DFU, according to the Manta M8P V2.0 guide.
     - Reconnect USB and restore power as needed. Scan for the USB Katapult device.
     - Verify the Katapult device and its application offset before flashing Klipper or Kalico.
 update:

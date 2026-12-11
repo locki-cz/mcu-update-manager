@@ -103,6 +103,7 @@ export default class FirmwareController extends Mixins(FirmwareTransport, Device
     errorMessage = ''
     loaded = false
     loading = false
+    scanning = false
     progressRefreshTimer: number | null = null
     operationRefreshPromise: Promise<void> | null = null
     refreshPromise: Promise<void> | null = null
@@ -299,13 +300,26 @@ export default class FirmwareController extends Mixins(FirmwareTransport, Device
     }
 
     async scanForWizard() {
+        if (this.scanning || this.busy || this.printerIsPrinting) return
         this.wizardUsbSerial = ''
         this.wizardDeviceId = ''
         this.wizardPreferredDeviceId = ''
         this.wizardScanned = false
-        await this.refresh(true)
+        await this.scanDevices()
         this.wizardScanned = !this.errorMessage
         this.selectSingleWizardOptions()
+    }
+
+    async scanDevices() {
+        if (this.scanning || this.busy || this.printerIsPrinting) return
+        this.scanning = true
+        try {
+            // A user scan must perform discovery even when a configured-only refresh is pending.
+            if (this.refreshPromise) await this.refreshPromise
+            await this.refresh(true)
+        } finally {
+            this.scanning = false
+        }
     }
 
     async flashFromWizard() {
@@ -834,7 +848,15 @@ export default class FirmwareController extends Mixins(FirmwareTransport, Device
         const profile = this.selectedCatalogProfile(device)
         return !this.isDfuDevice(device) && !!profile &&
             this.hardwareProfileOptions(device).some((option) => option.value === profile.id) &&
-            (this.isCartographer(device) ? this.isCartographerProfile(profile) : profile.verification?.ready === true)
+            (this.isCartographer(device) ? this.isCartographerProfile(profile) && ['v2', 'v3', 'v4.0', 'v4.1', 'v4.2'].includes(this.cartographerRevision(device)) : profile.verification?.ready === true)
+    }
+
+    cartographerRevision(device: McuUpdateManagerDevice): string {
+        return this.selectedCartographerRevisions[device.id] ?? device.vendor_firmware?.hardware?.confirmed_revision ?? ''
+    }
+
+    setCartographerRevision(device: McuUpdateManagerDevice, revision: string) {
+        this.$set(this.selectedCartographerRevisions, device.id, revision)
     }
 
     selectedCatalogProfile(device: McuUpdateManagerDevice) {
@@ -1492,7 +1514,8 @@ export default class FirmwareController extends Mixins(FirmwareTransport, Device
 
     async flashCartographerDfu(device: McuUpdateManagerDevice, targetProtocol: 'USB' | 'CAN') {
         const version = this.cartographerDfuVersion(device, targetProtocol)
-        if (!version || !['v3', 'v4'].includes(device.vendor_firmware?.probe_version || '')) {
+        const revision = this.cartographerRevision(device)
+        if (!version || !['v2', 'v3', 'v4.0', 'v4.1', 'v4.2'].includes(revision)) {
             this.errorMessage = 'Select the exact Cartographer revision and firmware before flashing.'
             return
         }
@@ -1507,7 +1530,8 @@ export default class FirmwareController extends Mixins(FirmwareTransport, Device
         await this.runRequest('cartographer_dfu_flash', device, {
             firmware_version: version,
             target_protocol: targetProtocol,
-            probe_version: device.vendor_firmware?.probe_version,
+            probe_version: ['v2', 'v3'].includes(revision) ? 'v3' : 'v4',
+            hardware_revision: revision,
             flavour: 'full',
         })
     }
@@ -1794,7 +1818,9 @@ export default class FirmwareController extends Mixins(FirmwareTransport, Device
         const profileId = this.selectedHardwareProfile(device)
         if (!profileId) return
 
-        await this.runRequest('confirm', device, { profile_id: profileId })
+        if (!this.canConfirmHardwareProfile(device)) return
+        await this.runRequest('confirm', device, { profile_id: profileId,
+            ...(this.isCartographer(device) ? { cartographer_revision: this.cartographerRevision(device) } : {}) })
     }
 
     async switchFirmwareRef() {

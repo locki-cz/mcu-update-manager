@@ -253,6 +253,7 @@ def device_actions(
     )
     vendor_firmware = device.get("vendor_firmware") or {}
     is_vendor_managed = vendor_firmware.get("manager") == "cartographer"
+    revision_confirmed = bool((vendor_firmware.get("hardware") or {}).get("confirmed_revision"))
     is_cartographer_usb = is_vendor_managed and device.get("transport") == "usb"
     is_cartographer_can = is_vendor_managed and device.get("transport") == "can"
     is_cartographer_pending_can = is_vendor_managed and device.get("transport") == "pending_can"
@@ -266,7 +267,7 @@ def device_actions(
     blocked_build = requires_manual_menuconfig or requires_esoterical_image_extraction or requires_import_config or requires_exact_profile
 
     return {
-        "needs_confirmation": not has_profile,
+        "needs_confirmation": not has_profile or (is_vendor_managed and not revision_confirmed),
         "can_build": has_profile and not is_vendor_managed and not is_dfu and not blocked_build and bool(profile and automatic_build_ready(profile.build)),
         "can_flash": has_profile and has_uuid_or_serial and (katapult_can or direct_usb_flash) and not is_vendor_managed and not unidentified_katapult,
         "can_verify": has_profile and has_uuid_or_serial,
@@ -280,6 +281,7 @@ def device_actions(
         "requires_exact_profile": requires_exact_profile,
         "vendor_flash_ready": bool(
             is_vendor_managed
+            and revision_confirmed
             and (is_cartographer_can or is_cartographer_pending_can)
             and has_uuid_or_serial
             and vendor_firmware.get("status") == "ok"
@@ -287,16 +289,19 @@ def device_actions(
         ),
         "cartographer_can_to_usb_ready": bool(
             is_cartographer_can
+            and revision_confirmed
             and device.get("canbus_uuid")
             and vendor_firmware.get("can_to_usb", {}).get("available")
         ),
         "cartographer_usb_to_can_ready": bool(
             is_cartographer_usb
+            and revision_confirmed
             and has_uuid_or_serial
             and vendor_firmware.get("usb_to_can", {}).get("available")
         ),
         "cartographer_usb_update_ready": bool(
             is_cartographer_usb
+            and revision_confirmed
             and has_profile
             and has_uuid_or_serial
             and vendor_firmware.get("status") == "ok"
@@ -389,6 +394,7 @@ def append_pending_usb_to_can_device(
         "matching_serial_devices": [],
         "can_node": {"uuid": uuid, "application": "Katapult", "interface": state.get("can_interface") or "can0"} if uuid else None,
         "discovery_source": "workflow_state",
+        "cartographer_revision": state.get("hardware_revision"),
         "workflow": {
             "conversion_id": state["conversion_id"],
             "probe_version": "v4",
